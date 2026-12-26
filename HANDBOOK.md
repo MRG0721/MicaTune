@@ -192,7 +192,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 | 项目 | 值 |
 |---|---|
-| 语言 | C#，`LangVersion=latest` |
+| 语言 | C# `LangVersion=latest`；C++20 原生配置与存储模块 |
 | UI | WinUI 3 / XAML |
 | 目标框架 | `net11.0-windows10.0.26100.0` |
 | 最低平台版本 | `10.0.19041.0` |
@@ -204,7 +204,8 @@ AlbumTitle: 文件扩展名，例如 FLAC
 | MSIX 工具 | 关闭，`EnableMsixTooling=false` |
 | 音频引擎 | `Windows.Media.Playback.MediaPlayer` |
 | 独立播放引擎 | `MPlayer.Engine`，纯 C# `net11.0` 类库 |
-| 状态存储 | `System.Text.Json` |
+| 原生持久化核心 | `MPlayer.Config.Core`（静态库、C++20 module）、`MPlayer.Config.Native`（C ABI DLL）、`MPlayer.Storage.Native`（事务 I/O DLL） |
+| 状态存储 | 当前应用运行时仍为 `System.Text.Json`；CFG 原生核心与 C ABI 已实现，C# 映射与运行时切换尚未接入 |
 | 封面读取 | Windows 音乐缩略图接口 |
 | 第三方标签解析库 | 当前没有 |
 | Web 前端 | 当前没有 |
@@ -215,6 +216,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 - .NET SDK：`11.0.101`
 - MSBuild：Visual Studio 2026 `18.13.2`
+- C++：MSVC `14.52.37025`，平台工具集 `v145`
 - Windows SDK Include：`10.0.26100.0`
 - 当前机器系统强调色为绿色；MPlayer 默认跟随系统，并支持在“设置 → 外观”中手动覆盖。
 
@@ -257,7 +259,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前 50 个源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译）：
+当前包含 50 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），以及 3 个 C++20 原生项目和 3 套原生测试程序：
 
 ```text
 MPlayer/
@@ -272,6 +274,10 @@ MPlayer/
 ├─ .gitattributes
 ├─ scripts/
 │  └─ Package-Portable.ps1
+├─ tests/
+│  ├─ MPlayer.Config.Tests/
+│  ├─ MPlayer.Config.Native.Tests/
+│  └─ MPlayer.Storage.Tests/
 └─ src/
    ├─ MPlayer.App/
    │  ├─ MPlayer.App.csproj
@@ -323,6 +329,19 @@ MPlayer/
    │     ├─ NowPlayingPage.xaml.cs
    │     ├─ SettingsPage.xaml
    │     └─ SettingsPage.xaml.cs
+   ├─ MPlayer.Config.Core/
+   │  ├─ MPlayer.Config.Core.vcxproj
+   │  └─ mplayer.config.ixx
+   ├─ MPlayer.Config.Native/
+   │  ├─ MPlayer.Config.Native.vcxproj
+   │  ├─ MPlayer.Config.Native.cpp
+   │  └─ include/
+   │     └─ MPlayer.Config.Native.h
+   ├─ MPlayer.Storage.Native/
+   │  ├─ MPlayer.Storage.Native.vcxproj
+   │  ├─ MPlayer.Storage.Native.cpp
+   │  └─ include/
+   │     └─ MPlayer.Storage.Native.h
    └─ MPlayer.Engine/
       ├─ MPlayer.Engine.csproj
       ├─ IPlaybackBackend.cs
@@ -386,6 +405,17 @@ MPlayer/
 | `LibraryRoot.cs` | 11 | 音乐库目录根模型 |
 | `TrackEntry.cs` | 15 | 音乐库持久化曲目条目 |
 | `App.xaml(.cs)` | 41 | WinUI 应用入口、日志初始化、共享资源合并与控件资源 |
+
+原生项目与测试规模：
+
+| 项目 | 文件/行数 | 职责 |
+|---|---:|---|
+| `MPlayer.Config.Core` | 2 文件 / 1227 行 | C++20 模块接口、共享类型、Lexer、Parser、Serializer |
+| `MPlayer.Config.Native` | 3 文件 / 884 行 | Config C ABI、解析结果访问、文档构造与序列化桥接 |
+| `MPlayer.Storage.Native` | 3 文件 / 839 行 | Windows 完整快照读取、临时文件、刷盘与原子替换 |
+| `MPlayer.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
+| `MPlayer.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
+| `MPlayer.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MPlayerData/` 已在 `.gitignore` 中忽略。
 
@@ -1497,7 +1527,7 @@ SystemBackdrop = new MicaBackdrop
 
 `RootGrid` 背景透明，页面大面积容器使用半透明 Fluent 资源，不绘制复杂背景图。仅当 Windows 的 `UISettings.AdvancedEffectsEnabled` 与 MPlayer 的“透明效果”开关同时为真时启用 Mica；否则 `SystemBackdrop=null`，窗口改用纯色背景（深色 `#202020`、浅色 `#F3F3F3`）。监听 `AdvancedEffectsEnabledChanged`，系统设置变化时实时更新开关可用状态与窗口背景。
 
-最低目标系统是 Windows 10 19041，但 Mica 的完整视觉体验以 Windows 11 为准；旧系统由 Windows App SDK 负责降级。
+当前实现只根据 `UISettings.AdvancedEffectsEnabled` 和应用内的透明效果偏好切换 `MicaBackdrop` / 纯色背景，没有检查操作系统版本或 Mica 能力。Mica 是 Windows 11 的视觉材料；现有实机验证只在 Windows 11 上完成，Windows 10 Build 19041 及以上版本上 `MicaBackdrop` 的实际呈现和降级行为尚未验证，不能把 Windows App SDK 自动降级视为已确认事实。
 
 ### 12.4 标题栏主题联动
 
@@ -1682,6 +1712,10 @@ SystemBackdrop = new MicaBackdrop
 - 旧版根目录布局与合并式 `playback-state.json` 不再被读取或迁移。
 - 当前没有显式 schema version 字段。
 - 删除或重命名字段时需要评估旧文件的兼容处理。
+
+### 13.9 已确定的后续配置格式迁移
+
+当前版本仍以本节描述的 JSON 文件作为唯一运行时格式。后续已确定按 D-022 迁移到 C++20 命令式 `.cfg`，并将其作为首个稳定版前必须完成的最高优先级持久化地基；在该迁移落地前，不得把 `.cfg` 描述为现有文件格式。
 
 ---
 
@@ -1976,6 +2010,16 @@ Release：
   /restore /m /p:Configuration=Release /p:Platform=x64 /p:NuGetAudit=false /v:minimal
 ```
 
+原生 C++20 项目与三套契约测试已纳入 `MPlayer.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
+
+```powershell
+& '.\tests\MPlayer.Config.Tests\bin\x64\Debug\MPlayer.Config.Tests.exe'
+& '.\tests\MPlayer.Config.Native.Tests\bin\x64\Debug\MPlayer.Config.Native.Tests.exe'
+& '.\tests\MPlayer.Storage.Tests\bin\x64\Debug\MPlayer.Storage.Tests.exe'
+```
+
+Release 测试使用对应的 `Release` 输出目录。
+
 ### 16.3 输出路径
 
 Debug：
@@ -2243,7 +2287,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ## 18. 测试与验证记录
 
-当前没有 xUnit/NUnit/Playwright 等自动化测试项目。以下为历次开发中实际执行过的构建、窗口和 UI Automation 冒烟验证。
+当前没有托管/C# 的 xUnit/NUnit/Playwright 自动化测试项目；已有三套 C++20 原生测试可执行程序。以下为实际执行过的构建、原生契约测试、窗口和 UI Automation 冒烟验证。
 
 ### 18.1 构建
 
@@ -2306,7 +2350,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 手动浅色、深色可以切换。
 - 切回跟随系统后会重新使用系统主题。
 - 标题栏前景、悬停、按下颜色跟随主题。
-- Mica 表面和主题资源正常。
+- Windows 11 环境验证 Mica 表面和主题资源正常；Windows 10 上的 Mica 降级尚未实机验证。
 
 ### 18.6 封面
 
@@ -2483,6 +2527,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 使用双曲目 2 秒 WAV 轨迹采样确认循环切歌顺序为 `Alpha → Beta → Alpha → Beta`，日志中的媒体打开/结束顺序一致；4 秒 WAV 验证暂停后时间和 `positionSeconds` 保持一致。
 - UI Automation 验证切歌、自动续播、进度、音量、随机、单曲循环、静音、配置持久化、页面卸载与关于页 `版本 0.1.0-alpha.9 · 早期开发阶段`。
 
+### 18.23 C++20 配置与事务存储基础
+
+- 新增 `MPlayer.Config.Core` C++20 module（静态库），实现共享类型、UTF-8 校验、Lexer、Parser 和规范 Serializer；Parser/Serializer 保持纯内存、无文件系统和无业务语义。
+- 新增 `MPlayer.Config.Native` 薄 DLL，通过稳定 C ABI 暴露解析结果句柄、命令/参数/诊断访问、文档构造和序列化结果。
+- 新增 `MPlayer.Storage.Native` DLL，实现 UTF-8 路径转换、完整字节快照读取、同目录排他临时文件、完整写入、`FlushFileBuffers`、`ReplaceFileW`/`MoveFileExW` 原子提交与失败清理；原生模块使用静态 C/C++ 运行库，不要求另装 VC++ Runtime。
+- `MPlayer.sln` 已纳入三个原生项目和 `tests/` 下三套控制台测试程序；Debug x64 与 Release x64 解决方案均构建通过。
+- 当前原生测试结果：`MPlayer.Config.Tests` 151 项、`MPlayer.Config.Native.Tests` 65 项、`MPlayer.Storage.Tests` 39 项，Debug/Release 均全部通过。
+- 覆盖命令/参数/引号/注释/空值与 Unicode 列定位、版本头诊断、规范写出与往返一致、C ABI 访问与错误码、UTF-8 路径、覆盖写、空文件、缺失目录、目录目标，以及目标被无共享句柄锁定时替换失败且旧文件保持、临时文件被清理。
+- 当前应用运行时仍使用 JSON；C# 映射层、现有三个服务的 CFG 切换、旧 JSON 迁移和便携包中的原生 DLL 分发尚未接入。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2508,6 +2562,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 水印当前为固定 `testing` 文本和固定参数，尚未提供配置入口或开关。
 - “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MPlayer，不修改 Windows 系统强调色。
 - “透明效果”开关只控制 MPlayer 自身 Mica/纯色背景，不能绕过 Windows 系统“透明效果”关闭状态。
+- Windows 10 上的 Mica 降级尚未验证：当前代码在 Windows 10 支持范围内仍可能创建 `MicaBackdrop`，外观页也继续显示“透明效果”开关；实际呈现、开关语义和最终回退材质尚未确认。
 - 音量滚轮步长已持久化到 `autoexec.json` 并预留 ViewModel 接口，但当前尚无设置 UI，需要手动编辑配置或等待后续设置页。
 
 ### 19.2 播放边界
@@ -2520,6 +2575,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 19.3 数据结构边界
 
 - `userdata/playlists/library.json`、`cache/playback-states.json` 与 `userdata/config/autoexec.json` 均无显式 schema version。
+- C++20 CFG 核心、C ABI 与事务存储已经实现并测试，但 C# 映射层、服务切换、旧 JSON 迁移和运行时启用尚未完成；当前应用仍以 JSON 作为实际持久化格式，上述 JSON 边界仍是运行事实。
 - 特殊添加顺序下可能因 Root 不同出现重复曲目。
 - `LibraryService.SaveState()` 本身不捕获所有 I/O 异常；虽然数据目录会先做可写探测，磁盘写失败仍可能向上抛出。
 - 清空后所有 RootId 和曲目 ID 会重新生成。
@@ -2541,7 +2597,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 所有页面、正在播放页、底部播放栏和水印已拆为独立控件；`MainWindow.xaml.cs` 仍集中承担选择器、拖放、响应式布局、主题/透明/强调色应用、页面导航和转场等窗口级编排。
 - 播放队列与状态机已位于纯 C# `MPlayer.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 仍同时协调音乐库、封面、主题和持久化，后续可继续拆分。
 - ViewModel 不使用 `INotifyPropertyChanged`，UI 通过集中事件手动同步。
-- 无自动化单元测试或集成测试工程。
+- 托管/C# 侧仍无自动化测试工程；已有三套 C++20 原生测试，但 C# 命令映射、事务协调、旧 JSON 迁移和 UI 服务切换尚无托管测试覆盖。
 - 初始焦点曾出现落在 NavigationView 折叠按钮并显示焦点框的问题；当前保留 `InitialFocusSink` 及延迟聚焦逻辑，但该方案依赖 WinUI 内部焦点时序，换控件版本后应重新验证。
 - `LibraryChanged` 和 `StateChanged` 可能在同一操作中触发多次 UI 更新；当前曲库规模下可接受。
 - 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MPlayer.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
@@ -2551,6 +2607,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 依赖本机 .NET 运行时与 WebView2Loader 等传递产物；虽然不使用 WebView，但 Windows App SDK 依赖仍存在。
+- 当前便携发布脚本尚未复制或校验 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll`；原生模块接入 C# 运行时后必须同步更新打包门禁并验证解压启动。
 
 ---
 
@@ -2815,6 +2872,304 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 统一后端契约允许后续用 C++/FFmpeg 实现替换 Windows `MediaPlayer` 适配器，而不改动页面与上层持久化流程。
 - 先建立稳定接口和状态机，再逐步拆出其他 ViewModel 职责，可以控制重构风险。
 
+### D-022：配置与本地数据持久化模块迁移到 C++20 命令式 CFG
+
+结论：
+
+- 后续将三类本地文本数据的持久化实现迁移到 C++20 原生模块，并把文件格式固定为 `.cfg`：
+  - `userdata/config/autoexec.cfg`
+  - `cache/playback-states.cfg`
+  - `userdata/playlists/library.cfg`
+- 模块采用双向、无副作用的纯内存设计：
+  - `Parser`：UTF-8 字节 → 中性的 `ConfigDocument` 与语法诊断。
+  - `Serializer`：中性的 `ConfigDocument` → 规范 UTF-8 字节与语法诊断。
+- `Parser` 和 `Serializer` 都不读取或写入任何文件，不创建目录，不访问环境、注册表、日志、网络或 UI，不调用回调、进程或操作系统命令，也不执行配置、解释业务字段、应用默认值、校验业务范围、持久化或迁移数据。
+- 播放器内存中的 `AppPreferences`、`AppPlaybackState`、`LibraryState` 及后续歌单模型是唯一运行时数据源；解析得到的命令列表和 `ConfigDocument` 只是一次持久化转换使用的临时 DTO，不能作为播放器、UI 或播放引擎的直接数据存储。
+- 第一版不支持 `exec`、`alias`、变量、表达式、条件、循环、include 或其他脚本能力；也不允许 `play`、删除曲库等副作用命令。
+- `cfg` 不得直接执行任何系统命令、进程、脚本、URL 或动态代码；解析器、序列化器和 C# 命令映射层都不提供通用执行入口。
+- C++ 模块负责 UTF-8 词法/语法解析、引号、注释、参数切片、行列定位、规范序列化和错误码；不引用 WinUI、WinRT、`MediaPlayer` 或 App 服务。
+- C++ `MPlayer.Storage.Native` 负责实际文件读取、临时文件、刷盘和原子替换；C# 保留领域语义与事务提交：命令识别、版本兼容与迁移、参数数量、默认值、范围与格式校验、枚举解释、重复键策略、损坏文件回退、路径边界、候选状态构造与 UI/内存状态提交。
+- 保持现有三个数据文件的职责、路径层级和用户可见功能不变；迁移完成前当前 JSON 文件仍是唯一运行时格式，本手册其余章节仍按 JSON 描述现状。
+
+优先级与冻结边界：
+
+- 本项是当前最高工程优先级，也是下一阶段首先实施的任务；首个稳定版前必须完成实现、旧 JSON 迁移和契约验证。
+- 当前已落地并通过 Debug/Release 测试的 C++20 原生基础包括 `MPlayer.Config.Core`、`MPlayer.Config.Native`、`MPlayer.Storage.Native` 与三套原生测试；C# 映射层、服务切换、旧 JSON 迁移和便携包集成尚未完成，因此当前应用运行时数据格式仍是各章节描述的 JSON。
+- 进入稳定基线后不得随意改变的地基包括：CFG v1 语法与规范写出、文件类型独立的 schema 版本语义、领域模型权威性、Parser/Serializer 的纯内存无副作用边界、Storage 的事务语义、禁止执行系统命令、数据文件职责与路径层级，以及歌单稳定随机 ID 规则。
+- 不冻结内部实现细节：C++ 容器与算法、Token/Command 的内部布局、模块内部组织、无外部契约变化的 C++20/23 升级，以及带版本且保持旧语义的 ABI 扩展均可演进。
+- 不兼容的语法、字段或事务语义变化必须提升对应文件类型的 schema 版本并提供迁移；不得静默改变既有版本的语义。
+- 上述契约只有在实现完成、Debug/Release 构建通过、旧 JSON 迁移验证和持久化契约测试全部通过后才视为正式冻结。
+
+模块职责与双向数据流：
+
+- 加载链路：C# 调用 C++ `Storage.Native` 取得完整字节快照 → C++ `Config.Core.Parser` 生成中性 `ConfigDocument` 与语法诊断 → C# 按文件类型、版本和命令表校验业务语义 → 构造完整候选领域对象 → 全部成功后提交为当前内存状态。
+- 保存链路：C# 从当前领域对象获取一致快照 → 映射成中性 `ConfigDocument` → C++ `Config.Core.Serializer` 生成规范 UTF-8 字节 → C++ `Config.Core.Parser` 往返校验 → C# 调用 C++ `Storage.Native` 完成临时文件、刷盘与原子替换。
+- `ConfigDocument` 只包含文件版本、有序语句、命令名、参数和必要的参数表示信息；不包含播放器领域对象，也不提供执行方法。
+- C# 映射层是领域模型与 `ConfigDocument` 之间的唯一适配层；替换持久化格式或升级版本时，不改变播放引擎、UI 和领域模型的数据所有权。
+
+原生模块划分与实现顺序：
+
+- C++20 原生侧由三个独立职责的项目组成：
+  - `MPlayer.Config.Core`：纯 C++20 的 Lexer、Parser、Serializer、源码位置、Token/Command 与诊断类型；不依赖文件系统、Win32、WinRT 或 App 服务。
+  - `MPlayer.Config.Native`：极薄的 C ABI DLL，链接 `MPlayer.Config.Core`，向 C# 提供解析结果访问、诊断、文档构造与序列化接口。
+  - `MPlayer.Storage.Native`：Windows 平台文件读写与事务模块，只负责完整字节快照读取、临时文件、刷盘和原子替换；不理解 Command 或业务语义。
+- `MPlayer.Config.Native` 与 `MPlayer.Storage.Native` 通过稳定 C ABI 向 C# 暴露能力；未来主要后端迁移到 C++20 后，原生播放后端可直接复用 `MPlayer.Config.Core` 与 `MPlayer.Storage.Native`，WinUI 3/C# 前端保持不变。
+- 实现顺序固定为：
+  1. 定义共享的 `SourceSpan`、`SourceLocation`、`Diagnostic`、`Token`、`Command` 和结果类型。
+  2. 实现 Lexer：识别命令名、裸参数、双引号参数、注释、换行和语法错误。
+  3. 实现 Parser：将每行转换为 `Command`，返回版本、命令列表与带行列位置的诊断。
+  4. 实现 Serializer：将 `ConfigDocument`/`Command` 转换为规范 UTF-8 字节。
+  5. 实现 `MPlayer.Storage.Native`：完整快照读取与原子写入事务。
+  6. 接入 C# 映射层、事务协调、旧 JSON 迁移、运行时切换与便携包分发。
+- Lexer 与 Parser 尽量采用零拷贝切片：Token 和参数保存输入缓冲区中的字节偏移与长度，不逐层构造字符串。
+- Parser 可以收集多个语法诊断，但为事务安全，只要存在任意语法错误，整个文档即视为无效，不应用任何命令。
+- CFG v1 的反斜杠不是转义符，Lexer 必须按字面字符处理并保留；`"` 只负责参数边界。若未来确实需要内嵌双引号，必须通过新的 schema 版本定义，例如使用 `""`，不得改用会破坏 Windows 路径可读性的反斜杠转义。
+
+版本定义：
+
+- 每个 cfg 必须包含 `version <n>` 文件头；当前三类文件的 schema 版本均为 `1`。
+- `version` 是该文件类型的持久化 schema 版本，不是解析器内部版本、语法库版本或应用版本。
+- C++ `Parser` 只识别并返回版本号，不判断兼容性、不选择迁移逻辑；C++ `Serializer` 按调用方提供的当前支持版本写出文件头。
+- C# 根据“文件类型 + schema 版本”选择校验器与迁移器；不支持的版本必须使本次加载或保存事务失败，不能部分应用。
+- 各文件类型可以独立演进版本，不为无关文件强制同步升级。
+
+事务性规则：
+
+- 加载事务：完整读取字节快照 → 完整解析 → 完整业务校验 → 构造候选领域对象；全部成功后才一次性提交内存状态。任何 I/O、语法、版本或业务错误都不得产生半加载状态。
+- 保存事务：获取一致快照 → 完整序列化 → `Parser` 往返校验 → `Storage.Native` 写入目标目录内临时文件 → 刷新到磁盘 → 原子替换目标文件；任一步失败都保留原文件并清理临时文件，不能留下半写入 cfg。
+- 当前以单个 cfg 文件为事务边界；跨多个 cfg 的全局原子提交需要额外日志、备份与恢复协议，不在未明确需求前默认承诺。
+- 普通设置操作应先完成候选状态校验和安全保存，再提交到 UI/内存状态；播放状态缓存写入失败不得反向破坏正在进行的播放，只记录错误并保留后续重试机会。
+- 现有损坏文件回退规则、启动暂停策略和各服务负责的数据范围不变。
+
+文件读写实现规则：
+
+- `MPlayer.Storage.Native` 只暴露类似 `ReadAllBytes(path)` 与 `WriteBytesAtomic(path, bytes)` 的接口；文件读写模块不解析文本、不修改命令、不做业务校验。
+- 读取使用二进制模式一次性取得完整文件快照，再交给 C# 与 Parser；禁止把逐行流式读取与解析耦合。
+- 写入必须先在内存中生成完整 cfg 字节，经 Parser 往返校验后，再写入目标文件同目录的唯一临时文件；不得使用 `ios::app`，也不得把 `Serializer` 逐行写入目标文件。
+- 临时文件使用 `CREATE_NEW` 或等价排他创建方式，完整写入后循环处理短写，调用 `FlushFileBuffers` 刷盘并检查关闭结果，再使用 `ReplaceFileW` 或 `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` 等 Windows 原子替换能力提交；失败时删除临时文件并保留原文件。
+- 不得使用 `std::endl` 作为规范行结束；需要构造规范内存文本时可使用 `std::string::reserve`、`append`、`std::to_chars` 或等价的无 locale 格式化方式，并显式写入 LF。
+- 原型或实现中如使用 `std::ifstream`/`std::ofstream`，必须使用 `std::ios::binary` 和 `std::filesystem::path` 重载，并检查打开、写入、刷新和关闭状态；生产事务的原子替换与刷盘仍由 `MPlayer.Storage.Native` 的 Windows 平台层负责。
+- 第一版采用单线程处理即可；但同一路径必须通过非递归锁或单槽串行队列保证同一时刻只有一个保存事务，不同文件不需要全局串行。
+- 命令名只允许 ASCII 标识符；中文和其他 Unicode 内容必须作为带双引号的参数值持久化，例如 `playlist_name "歌单示例"`。规范文件名保持 ASCII，例如 `library.cfg`、`playlist-<uuid>.cfg`，不依赖本地代码页解释中文路径。
+
+歌单身份与文件编号：
+
+- 现有 `userdata/playlists/library.cfg` 是曲库文件而不是歌单，保留固定文件名。
+- 后续歌单文件使用 `userdata/playlists/playlist-<playlist-id>.cfg`；`playlist-id` 使用规范小写 UUID v4，由密码学随机源生成，不按创建顺序递增。
+- 歌单 ID 只用于身份区分：创建后不可变，重命名不改 ID，删除或移动其他歌单不重新编号；歌单显示名称可以重复，列表排序不得依赖 ID。
+- 歌单 cfg 必须同时包含文件内的 `playlist_id` 与 `playlist_name`；加载时文件名中的 ID 必须与 `playlist_id` 一致，不一致视为事务失败。
+- 歌单具体内容命令随歌单功能设计，不在本决策中提前冻结；其版本头、随机身份、事务和禁止执行规则从第一版起直接适用。
+
+CFG v1 语法规范：
+
+#### 编码与基本行规则
+
+- UTF-8、无 BOM；读取兼容 LF 与 CRLF，写入统一使用 LF。
+- 不接受裸 CR、NUL 和非 Tab 的 C0 控制字符。
+- 文件可以包含空行和注释，但首个非空、非注释语句必须是 `version <schema 版本>`；当前为 `version 1`。
+- 每条有效语句独占一行；不支持分号分隔多个语句，也不支持续行。
+- 行尾可以没有换行符，规范写出时最后一行也带 LF。
+- 引号外的 `//` 开始行尾注释，即使它紧跟在参数后面；`#` 没有特殊含义，可直接表示颜色值。
+- 命令名保留原始切片；C# 按 ASCII 大小写不敏感匹配，规范输出统一为小写。
+- 双引号只作为参数边界，不提供反斜杠转义；引号内反斜杠按字面保留，因此 `"D:\"` 与 `"D:\Music\Library"` 均合法。
+- 引号必须包住完整参数，`"abc"def` 和 `abc"def"` 都是语法错误。
+- 引号内空格、Tab、单引号、分号、等号、方括号、`#` 和单个 `/` 按原样保留。
+- `""` 是合法空参数而不是缺少参数；第一版不定义值中的内嵌双引号转义语法。
+- 每条语句至少有一个参数；具体参数数量由 C# 命令表决定。
+- `version` 是文件头保留字，匹配时不区分大小写，只能出现在文件头；其数值表示该文件类型的持久化 schema 版本。
+
+#### 形式语法
+
+```ebnf
+document        = trivia*, header, { trivia | statement }, EOF ;
+
+header          = hws*, "version", hws+, uint, hws*, [ comment ], line-end ;
+
+statement       = hws*, command, hws+, argument,
+                  { hws+, argument }, hws*, [ comment ], line-end ;
+
+trivia          = hws*, [ comment ], line-end ;
+
+line-end        = LF | CRLF | EOF ;
+hws             = SP | HTAB ;
+
+comment         = "//", { any-scalar-except-CR-LF } ;
+
+command         = ASCII-letter, { ASCII-letter | ASCII-digit | "_" } ;
+
+argument        = quoted-argument | bare-argument ;
+
+quoted-argument = DQUOTE, { quoted-char }, DQUOTE ;
+quoted-char     = Unicode scalar except DQUOTE, CR, LF, NUL,
+                  or non-Tab C0 control ;
+
+bare-argument   = bare-char, { bare-char } ;
+bare-char       = Unicode scalar except SP, HTAB, CR, LF, DQUOTE,
+                  non-Tab C0 control and the start of "//" ;
+
+uint            = "0" | non-zero-digit, { ASCII-digit } ;
+```
+
+- 裸参数不能包含 `//`，因为引号外遇到 `//` 会进入注释；需要包含时使用双引号。
+- `line-end` 中的 `EOF` 仅允许出现在文件末尾，用于兼容最后一行没有换行符的文件。
+
+#### 参数与值类型
+
+解析器只返回原始参数切片，不判断以下值类型；类型解释和规范化由 C# 映射层负责。
+
+| 类型 | 输入规则 | 规范输出 |
+|---|---|---|
+| `bool` | `true` / `false`，大小写不敏感 | `true` / `false` |
+| `number` | 可选正负号、十进制小数、可选指数；必须为有限值；小数点固定为 `.` | Invariant 最短往返格式 |
+| `enum` | 使用命令表指定的值，大小写不敏感 | 名称原定大小写，如 `All`、`System` |
+| `color` | 空参数，或现有规则接受的 6 位十六进制颜色 | `#RRGGBB` 或 `""` |
+| `id` | 非空十六进制 ID | 小写裸参数 |
+| `string` | 裸参数或双引号参数 | 始终输出双引号形式；空值输出 `""` |
+
+当前枚举值：
+
+```text
+repeat_mode: All | One | Off
+theme_mode:  System | Light | Dark
+```
+
+`""` 由 C# 按字段解释：`current_track_id ""` 表示没有当前曲目，`accent_color ""` 表示跟随系统强调色；曲库路径等必填字符串为空时按业务规则判定无效。
+
+#### 文件命令表
+
+`userdata/config/autoexec.cfg`：
+
+```text
+repeat_mode <All|One|Off>
+shuffle <bool>
+volume <number>
+muted <bool>
+volume_wheel_step_percent <number>
+theme_mode <System|Light|Dark>
+transparency <bool>
+accent_color <#RRGGBB|"">
+```
+
+以上都是标量设置命令，重复出现时由 C# 按最后一次生效。
+
+`cache/playback-states.cfg`：
+
+```text
+current_track_id <id|"">
+position_seconds <number>
+```
+
+该文件仍是缓存状态；损坏时继续按默认播放状态回退。
+
+`userdata/playlists/library.cfg`：
+
+```text
+root <root-id> <absolute-path>
+track <track-id> <root-id> <relative-path> <title>
+```
+
+- `root-id` 为 8 位十六进制 ID，`track-id` 为 16 位十六进制 ID。
+- `root` 的第二个参数是绝对目录路径；`track` 的第三、四个参数分别是相对路径和标题。
+- 路径和标题在规范输出中始终加双引号。
+- 行顺序用于保持 Root 和 Track 列表顺序；`root`、`track` 是声明式记录命令，不是立即添加或删除的副作用操作。
+- RootId、TrackId、路径越界、去重、孤立记录和完整性仍由 C# 现有规则负责。
+
+完整示例：
+
+`userdata/config/autoexec.cfg`：
+
+```cfg
+// MPlayer preferences
+version 1
+repeat_mode All
+shuffle false
+volume 0.8
+muted false
+volume_wheel_step_percent 2
+theme_mode System
+transparency true
+accent_color #0078D4
+```
+
+`cache/playback-states.cfg`：
+
+```cfg
+version 1
+current_track_id 0123456789abcdef
+position_seconds 42.75
+```
+
+`userdata/playlists/library.cfg`：
+
+```cfg
+version 1
+root a1b2c3d4 "D:\Music\Library"
+root 9f8e7d6c "\\server\music"
+track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "夜曲"
+```
+
+#### 解析、序列化与业务错误边界
+
+C++ 解析器只报告语法层问题：
+
+- UTF-8 无效、BOM、NUL 或非法控制字符。
+- 缺少、重复或位置错误的 `version` 文件头。
+- 命令名不符合标识符语法。
+- 缺少参数、引号没有闭合、引号嵌入裸参数或引号后直接拼接字符。
+- 裸参数中出现 `//` 导致提前进入注释。
+
+C++ 序列化器只报告文档结构和规范编码问题：
+
+- 命令名或参数无法表示成合法 cfg token。
+- 字符串包含双引号、CR、LF、NUL 或其他不允许的控制字符。
+- 缺少版本号、语句结构无效或参数表示不完整。
+- 不检查命令是否属于播放器业务、不判断业务值、不访问文件。
+
+C# 映射层负责语义层问题：
+
+- 未知命令、不支持的版本号、参数数量不符合命令表。
+- 非法布尔值、数字、枚举、颜色或 ID。
+- 数值越界、路径越界、重复 ID、指向不存在 Root 的 Track。
+- 根据文件类型和 `version` 选择校验器、迁移器与当前支持版本。
+- 重复设置命令按最后一次生效；损坏文件的回退策略沿用现有规则。
+- 未知命令默认忽略，以兼容现有未知 JSON 字段行为。
+- `exec`、`shell`、系统命令、进程启动、URL 或动态代码形式均不进入任何执行分发；未知命令不能触发操作系统能力。
+
+#### 规范写出
+
+`Serializer` 生成的 cfg 必须满足：
+
+- 第一条语句固定为该文件类型当前支持的 schema 版本；当前三类文件均为 `version 1`，命令名统一小写。
+- 枚举使用规范大小写，布尔值使用小写，数字使用 Invariant 格式，颜色输出大写 `#RRGGBB`。
+- 所有 `string` 类型统一加双引号，空值输出 `""`。
+- `autoexec.cfg` 按命令表固定顺序输出；`playback-states.cfg` 按两个字段的固定顺序输出。
+- `library.cfg` 先输出全部 `root`，再输出全部 `track`，分别保持内存列表顺序。
+- 不使用缩进、行尾空格或多语句行；使用 LF 结尾，不写 BOM。
+
+`Serializer` 只返回内存字节，不写入文件；C# 事务协调层调用 `Storage.Native` 完成临时文件、刷盘与原子替换。当前功能不变，`autoexec.cfg` 仍由程序重写。语法支持用户手工写注释，但程序重新保存时不会保留用户注释或原始行顺序；如需长期保留注释，应另行设计用户脚本文件或注释保留重写，属于后续新功能。
+
+实现边界与迁移：
+
+- C++20 原生侧由 `MPlayer.Config.Core` 静态库、`MPlayer.Config.Native` C ABI DLL 和 `MPlayer.Storage.Native` C ABI DLL 组成；`Parser`/`Serializer` 在 `Config.Native` 内封装，`Storage.Native` 独立负责文件事务，C++ 异常不得跨越边界。
+- `Parser` 只提供内存输入接口，例如“字节指针 + 长度 → 只读 `ConfigDocument`”，不提供 `parse_file`、写入、执行或回调接口。
+- `Serializer` 只提供内存输入输出接口，例如“`ConfigDocument` → UTF-8 字节缓冲区”，不提供 `write_file`、执行或回调接口；结果由原生侧持有并由 C# 复制后显式释放。
+- `Storage.Native` 只提供整体字节块接口，例如 `ReadAllBytes` 与 `WriteBytesAtomic`，不解析 cfg、不理解 `Command`、不执行业务语义或系统命令。
+- 加载链路固定为：C# 调用 `Storage.Native` 读取 → C++ `Parser` → C# 命令映射与业务校验 → 候选领域对象 → 一次性提交当前状态。
+- 保存链路固定为：C# 领域快照 → `ConfigDocument` → C++ `Serializer` → C++ `Parser` 往返校验 → C# 调用 `Storage.Native` 完成临时文件刷盘与原子替换。
+- 迁移顺序固定为：冻结语法、命令词汇和版本规则 → 定义共享类型 → Lexer → Parser → Serializer → `Storage.Native` → C# 映射层与事务协调接入并保持全部既有行为 → 一次性迁移旧 JSON → 移除 JSON 运行时读写。
+- 首次启动若 `.cfg` 已存在则按事务读取；`.cfg` 不存在而旧 JSON 存在时，由现有 C# 模型读取 JSON，映射、序列化并事务写入 cfg；两者均不存在时事务写入默认 cfg。迁移后不长期双写。
+- 迁移验收必须证明所有默认值、校验范围、文件职责、启动暂停、封面缓存、队列与持久化行为均不改变；回归覆盖语法错误、Unicode、引号、路径反斜杠、重复命令、版本不兼容、短写/刷盘/替换失败、事务回滚、往返一致性、歌单重复名称、ID 冲突和旧 JSON 迁移。
+- 便携发布必须显式携带或静态链接原生运行库依赖，打包脚本校验新原生 DLL，并确认解压后可以启动；不得要求用户另行安装未声明的 VC++ Runtime。
+
+原因：
+
+- 命令式 cfg 语法符合 MPlayer 对配置可读性和手工编辑的长期定位，同时不引入脚本执行面的复杂度与风险。
+- 将 `Parser`/`Serializer` 与文件读写模块迁移到 C++20 可作为后续原生播放后端的工程铺垫，同时保持 WinUI 3/C# 前端与领域模型职责不变。
+- 将 `Config.Core` 严格限制为纯内存、无副作用的双向转换组件，并把文件事务拆到独立的 `Storage.Native`，可以避免转换模块演变成隐藏的执行器、文件服务或业务依赖层，降低误用和后续替换成本。
+- 领域模型保持权威，可避免 commands 列表或文件结构反向约束播放器状态、UI 与后续歌单模型。
+- 每个文件类型独立 schema 版本、事务读写和随机歌单 ID，为后续格式演进、重复名称和可靠恢复提供明确契约。
+- 先固定语法、命令边界、版本和迁移顺序，可以避免未来边实现边改格式，并确保格式迁移不改变产品行为。
+
 ---
 
 ## 21. 演进历史
@@ -3063,7 +3418,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### Q10：为什么窗口背景在 Windows 10 上可能与 Windows 11 不同？
 
-项目使用 `MicaBackdrop`。Windows 11 提供完整 Mica；Windows 10 由 Windows App SDK 降级。最低目标版本并不等于完整视觉能力相同。
+项目使用 `MicaBackdrop`。Windows 11 提供完整 Mica；Windows 10 上 Mica 不是原生视觉材料，而当前代码没有显式执行平台能力检查，也没有完成 Windows 10 实机验证。Windows 10 上最终采用自动降级、其他背景材质还是纯色回退，仍需实测确认。
 
 ### Q11：如何把应用状态重置为空库？
 
@@ -3140,18 +3495,35 @@ WinUI `InfoBar` 默认 Informational 背景自带 alpha，和页面内容叠加�
 
 按收益和风险排序：
 
-### 第一优先级：质量与结构
+### 最高优先级：完成 D-022 持久化地基
 
-- 页面、正在播放页、播放栏与独立 `MPlayer.Engine` 已完成；下一步拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度与外观协调职责。
+- D-022 是下一阶段首先实施的任务；在该地基完成并验证前，不再并行推进普通功能或平台兼容性重构。Windows 10 Mica 继续按具体 issue 驱动处理。
+- C++20 阶段已完成 `MPlayer.Config.Core` 的共享类型、Lexer、Parser、Serializer，`MPlayer.Config.Native`/`MPlayer.Storage.Native` 的 C ABI，以及三套原生契约测试；当前继续以这些测试保持原生契约回归。
+- 下一阶段实现 C# 映射层与事务协调，将 `PreferencesService`、`PlaybackStateService` 和 `LibraryService` 切到 CFG/原生 Storage，完成三个既有 JSON 文件的一次性迁移，接入便携包后再移除 JSON 运行时读写。
+- 首个稳定版前必须通过以下持久化契约门禁：
+  - CFG v1 黄金样例、规范写出与“序列化 → 解析”往返一致。
+  - UTF-8、CRLF/LF、注释、引号、空值、Unicode、Windows 路径反斜杠和错误行列定位。
+  - 损坏文本、未知命令、参数数量错误、业务非法值、版本不兼容和旧 JSON 损坏回退。
+  - 临时文件创建、短写、刷新、关闭、原子替换失败注入，以及失败后旧文件和目标状态不被破坏。
+  - 加载期间任一语法、版本或业务错误不产生半加载状态；保存失败不留下半写入 cfg。
+  - cfg 无法执行系统命令、进程、脚本、URL 或动态代码。
+  - 歌单稳定随机 ID、文件名与内部 ID 一致性、重复名称、ID 冲突和排序独立性。
+  - 现有默认值、校验范围、文件职责、启动暂停、封面缓存、队列与持久化行为均无回归。
+  - C ABI、Debug/Release x64 与自包含便携包均验证通过，便携包包含并能够加载所需原生 DLL。
+  - C# 映射层、服务切换与旧 JSON 迁移后，设置、播放状态、音乐库、启动恢复和损坏回退行为与迁移前一致。
+- 上述门禁通过后，将 D-022 的持久化契约标记为稳定地基；之后只允许兼容扩展，任何破坏性变化必须提升对应文件类型的 schema 版本并提供迁移。
+
+### 第二层：质量与结构
+
+- 页面、正在播放页、播放栏与独立 `MPlayer.Engine` 已完成；后续拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度与外观协调职责。
 - 为 `PlaybackEngine` 增加不依赖 WinUI 的自动化测试与假 `IPlaybackBackend`，覆盖队列、随机、循环、加载竞态和结束处理。
 - 在 `IPlaybackBackend` 稳定后评估 C++/FFmpeg 后端适配器，不把 WinRT `MediaPlayer` 类型暴露给引擎。
 - 为 `volumeWheelStepPercent` 接入设置 UI；当前配置字段和 `SetVolumeWheelStepPercent(double)` 接口已就绪。
-- 为 `userdata/playlists/library.json`、`cache/playback-states.json` 和 `userdata/config/autoexec.json` 增加 schema version。
 - 为封面缓存增加移除/清空清理、启动孤儿扫描和源文件修改时间失效策略。
 - 为 `AccentColorPalette` 解析、状态持久化、透明效果门控及页面转场方向补充自动化测试/帧采样回归。
 - 增加首次启动、空库、长标题、损坏文件、缺失文件测试矩阵。
 
-### 第二优先级：元数据与封面
+### 第三层：元数据与封面
 
 - 解析标题、艺术家、专辑、曲目编号和时长。
 - 若需要更可靠的跨格式内嵌封面，再评估 TagLibSharp。
@@ -3160,7 +3532,7 @@ WinUI `InfoBar` 默认 Informational 背景自带 alpha，和页面内容叠加�
 - 大曲库场景改为仅加载可见项封面。
 - 定期复核 Windows 设置主题色板，必要时更新 36 色静态快照。
 
-### 第三优先级：桌面体验
+### 第四层：桌面体验
 
 - 文件关联与命令行启动参数。
 - 单实例激活和已有窗口唤起。
@@ -3168,7 +3540,7 @@ WinUI `InfoBar` 默认 Informational 背景自带 alpha，和页面内容叠加�
 - 应用图标、安装包、签名和自动更新。
 - 更完整的系统媒体控制。
 
-### 第四优先级：播放器能力
+### 第五层：播放器能力
 
 - 播放队列重排。
 - 最近播放、专辑、艺术家视图。
