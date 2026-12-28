@@ -1,7 +1,7 @@
 # MPlayer 项目手册
 
 > 文档基准日期：2026-12-28
-> 适用版本：`0.1.0-alpha.9`（早期开发阶段）
+> 适用版本：`0.1.0-alpha.10`（早期开发阶段）
 
 本文档是 MPlayer 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -163,7 +163,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-alpha.9 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-alpha.10 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MPlayer`，URL 不显示在界面上。
@@ -230,7 +230,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MPlayer</RootNamespace>
 <AssemblyName>MPlayer</AssemblyName>
-<Version>0.1.0-alpha.9</Version>
+<Version>0.1.0-alpha.10</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -249,7 +249,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 - `NuGetAudit=false` 是为了在受限网络环境中避免还原时持续访问 NuGet 漏洞源。
 - `<InformationalVersion>` 直接引用 `$(Version)`，因此关于页显示版本与预发布水印判断保持一致；`AssemblyVersion`/`FileVersion` 仍按发布策略单独维护。
-- `EnableWatermark` 未由外部指定时，根据 `Version` 是否包含 `-` 自动计算：`0.1.0-alpha.9`、`0.3.0-beta.3`、`1.2.0-rc.2` 启用，`0.1.0`、`0.2.0` 等稳定版本禁用。
+- `EnableWatermark` 未由外部指定时，根据 `Version` 是否包含 `-` 自动计算：`0.1.0-alpha.10`、`0.3.0-beta.3`、`1.2.0-rc.2` 启用，`0.1.0`、`0.2.0` 等稳定版本禁用。
 - 可在命令行用 `/p:EnableWatermark=true` 强制启用，或用 `/p:EnableWatermark=false` 强制禁用；这类覆盖仅限本地诊断，正式稳定版不得强制启用。
 - 仅 `EnableWatermark=true` 时定义 `WATERMARK_ENABLED`，并保留 `Controls/WatermarkOverlay.xaml(.cs)` 的 `Page`/`Compile` 项；禁用时会移除这两个构建项。
 - 项目没有显式 `Microsoft.Web.WebView2` 包引用；输出目录中的 `WebView2Loader.dll` 是 Windows App SDK/WinUI 依赖链的传递产物，应用当前不使用 WebView。
@@ -906,7 +906,7 @@ PaneFooter：
 - 实现于 `src/MPlayer.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MPlayer、产品说明、`0.1.0-alpha.9` 信息版本和早期开发阶段标识。
+- MPlayer、产品说明、`0.1.0-alpha.10` 信息版本和早期开发阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -2123,7 +2123,7 @@ artifacts/
 5. 校验 `MPlayer.exe`、`MPlayer.dll`、`MPlayer.Engine.dll`、`MPlayer.Config.Native.dll`、`MPlayer.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MPlayer.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.9` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.10` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2326,13 +2326,13 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-alpha.9` 的 Debug x64 与 Release x64 构建均通过。
+- 当前 `0.1.0-alpha.10` 的 Debug x64 与 Release x64 构建均通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-alpha.9` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-alpha.10` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-alpha.9` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MPlayer.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
-- 当前 Release 可执行文件可启动并显示空状态。
+- 当前 `0.1.0-alpha.10` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MPlayer.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
 
@@ -2590,6 +2590,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `scripts/Package-Portable.ps1` 成功生成 `artifacts/MPlayer-0.1.0-alpha.9-win-x64-portable.zip`：发布目录 559 个文件、243.39 MB，ZIP 93.98 MB，SHA-256 为 `6a83f654cb28d62b539b631e8da92762744943afeff1d798ddc61a35ca2aa130`，与 `.sha256` 一致。
 - ZIP 只有一个顶层目录，包含 `MPlayer.Config.Native.dll`、`MPlayer.Storage.Native.dll`、`MPlayer.Engine.dll`、全部页面/资源 XBF、`MPlayer.pri`、README、LICENSE、NOTICE 和第三方声明；不含 PDB、`MPlayerData`、`cache` 或 `userdata`。
 - 将 ZIP 解压到独立目录后启动真实 `MPlayer` 窗口，UI Automation 得到相同的 66 首曲目、当前标题和 0.72 音量；进程模块列表确认两个原生 DLL 均从解压目录加载，窗口正常关闭退出。
+- 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。`MPlayer-0.1.0-alpha.9-win-x64-portable.zip` 是版本推进前的本地验证产物；alpha.10 便携包需在正式打包时重新生成和校验哈希。
 
 ---
 
@@ -3420,6 +3421,17 @@ C# 映射层负责语义层问题：
 - `PlaybackService` 重构为 Windows 后端适配器，保留 `MediaPlayer`、SMTC 与日志，并将事件派发回 UI 线程。
 - `PlayerViewModel` 的播放控制、队列、随机、循环、定位与播放进度改为委托 `PlaybackEngine`；保留音乐库、封面、外观和持久化。
 - 完成 Debug/Release 构建、预发布/稳定版发布目录检查、自动续播轨迹和暂停持久化 UI Automation 验证。
+
+### 阶段十八：v0.1.0-alpha.10 C++20 CFG 持久化
+
+实现：
+
+- 新增 C++20 `MPlayer.Config.Core`、C ABI `MPlayer.Config.Native` 与事务 I/O `MPlayer.Storage.Native`，实现命令式 CFG v1 的纯内存 Lexer/Parser/Serializer、解析诊断、完整字节快照读取、临时文件刷盘和原子替换。
+- 新增 C# 中性 CFG 模型、P/Invoke 封装、事务门面与偏好/播放状态/曲库映射器；三个持久化服务切换到 `autoexec.cfg`、`playback-states.cfg` 与 `library.cfg`。
+- 旧结构化 JSON 改为 CFG 缺失时的只读一次性迁移来源，正常运行时不再写 JSON；损坏或不支持版本的 CFG 保持原文件并回退默认状态。
+- 将两个原生 DLL 纳入 App 构建、Debug/Release 输出和便携发布校验；新增三套 C++ 测试与一套托管配置测试。
+- 完成真实 66 首曲库迁移、UI Automation、便携 ZIP 解压启动与原生 DLL 模块加载验证，并冻结 D-022 CFG v1 持久化契约。
+- 版本推进为 `0.1.0-alpha.10`，同步 App/Engine 项目、关于页、README 与 HANDBOOK；保持 `TargetPlatformMinVersion=10.0.19041.0`，预发布水印继续自动启用。
 
 ---
 
