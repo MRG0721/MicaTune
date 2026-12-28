@@ -2663,7 +2663,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 依赖本机 .NET 运行时与 WebView2Loader 等传递产物；虽然不使用 WebView，但 Windows App SDK 依赖仍存在。
-- 便携发布脚本已把 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前 alpha.9 临时便携包已完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证。
+- 便携发布脚本已把 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；版本推进前的 alpha.9 临时便携包已完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证，alpha.10 便携包尚未生成。
 
 ---
 
