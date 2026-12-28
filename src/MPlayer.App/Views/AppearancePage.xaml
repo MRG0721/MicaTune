@@ -140,7 +140,7 @@
                                 <TextBlock
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Style="{StaticResource CaptionTextBlockStyle}"
-                                    Text="提供 Windows 预设主题色，手动接管 MPlayer 的强调色"
+                                    Text="设置 MPlayer 的强调色"
                                     TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleButton

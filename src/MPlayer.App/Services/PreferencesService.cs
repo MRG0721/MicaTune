@@ -1,36 +1,22 @@
 // Copyright 2026 MRG0721
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using MPlayer.Models;
 
 namespace MPlayer.Services;
 
 public sealed class PreferencesService
 {
-    private static readonly JsonSerializerOptions _legacyJsonOptions =
-        new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters =
-        {
-            new JsonStringEnumConverter()
-        }
-    };
-
     private readonly string _statePath;
-    private readonly string _legacyJsonPath;
 
     public PreferencesService()
-        : this(AppPaths.AutoExecPath, AppPaths.LegacyAutoExecPath)
+        : this(AppPaths.AutoExecPath)
     {
     }
 
-    internal PreferencesService(string statePath, string legacyJsonPath)
+    internal PreferencesService(string statePath)
     {
         _statePath = statePath;
-        _legacyJsonPath = legacyJsonPath;
     }
 
     public AppPreferences Load()
@@ -61,21 +47,6 @@ public sealed class PreferencesService
                 return mappedPreferences;
             }
 
-            if (File.Exists(_legacyJsonPath))
-            {
-                var json = File.ReadAllText(_legacyJsonPath);
-                var preferences = JsonSerializer.Deserialize<AppPreferences>(
-                    json,
-                    _legacyJsonOptions);
-                if (preferences is null)
-                {
-                    return new AppPreferences();
-                }
-
-                Save(preferences);
-                return preferences;
-            }
-
             var defaultPreferences = new AppPreferences();
             Save(defaultPreferences);
             return defaultPreferences;
@@ -91,8 +62,24 @@ public sealed class PreferencesService
     {
         try
         {
-            Directory.CreateDirectory(AppPaths.ConfigDirectory);
+            var directory = Path.GetDirectoryName(_statePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             var document = AppPreferencesConfigMapper.ToDocument(preferences);
+            if (!AppPreferencesConfigMapper.TryMap(
+                    document,
+                    out _,
+                    out var validationError))
+            {
+                LogFailure(
+                    "Failed to validate user preferences before save.",
+                    validationError);
+                return;
+            }
+
             if (!ConfigFileTransaction.TryWriteDocument(
                 _statePath,
                 document,

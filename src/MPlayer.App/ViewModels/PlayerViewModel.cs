@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
 using MPlayer.Engine;
@@ -23,7 +24,8 @@ public sealed class PlayerViewModel : IDisposable
     private readonly CoverCacheService _coverCacheService;
     private readonly ObservableCollection<TrackItem> _tracks = [];
     private readonly ObservableCollection<TrackItem> _filteredTracks = [];
-    private readonly HashSet<string> _coverLoads = new(StringComparer.Ordinal);
+    private readonly HashSet<TrackItem> _coverLoads = [];
+    private readonly Dictionary<TrackItem, CancellationTokenSource> _coverTrackCancellations = [];
     private readonly SemaphoreSlim _coverGate = new(3, 3);
     private readonly CancellationTokenSource _coverCancellation = new();
 
@@ -41,10 +43,10 @@ public sealed class PlayerViewModel : IDisposable
     {
         var dispatcher = DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException("PlayerViewModel must be created on the UI thread.");
-        _libraryService = new LibraryService();
+        _coverCacheService = new CoverCacheService();
+        _libraryService = new LibraryService(_coverCacheService);
         _playbackStateService = new PlaybackStateService();
         _preferencesService = new PreferencesService();
-        _coverCacheService = new CoverCacheService();
 
         var playbackState = _playbackStateService.Load();
         var preferences = _preferencesService.Load();
@@ -149,7 +151,7 @@ public sealed class PlayerViewModel : IDisposable
         _ => "跟随系统"
     };
 
-    private string? SavedCurrentTrackId { get; }
+    private ulong? SavedCurrentTrackId { get; }
 
     private TimeSpan SavedPosition { get; }
 
@@ -165,13 +167,14 @@ public sealed class PlayerViewModel : IDisposable
         RebuildFilteredTracks();
         SyncPlaybackQueue();
 
+        var savedTrackId = SavedCurrentTrackId?.ToString(CultureInfo.InvariantCulture);
         var current = _tracks.FirstOrDefault(track =>
-                string.Equals(track.Id, SavedCurrentTrackId, StringComparison.Ordinal))
+                string.Equals(track.Id, savedTrackId, StringComparison.Ordinal))
             ?? _tracks.FirstOrDefault();
 
         if (current is not null)
         {
-            var startAt = string.Equals(current.Id, SavedCurrentTrackId, StringComparison.Ordinal)
+            var startAt = string.Equals(current.Id, savedTrackId, StringComparison.Ordinal)
                 ? SavedPosition
                 : TimeSpan.Zero;
             QueueCoverLoads(
@@ -277,6 +280,7 @@ public sealed class PlayerViewModel : IDisposable
         }
 
         _tracks.Remove(track);
+        CancelCoverLoad(track);
         SyncPlaybackQueue();
 
         RebuildFilteredTracks();
@@ -298,7 +302,13 @@ public sealed class PlayerViewModel : IDisposable
 
     public void ClearLibrary()
     {
+        foreach (var track in _tracks)
+        {
+            CancelCoverLoad(track);
+        }
+
         _libraryService.ClearTracks();
+        _coverLoads.Clear();
         _tracks.Clear();
         _filteredTracks.Clear();
         _playbackEngine.ClearQueue();
@@ -468,7 +478,7 @@ public sealed class PlayerViewModel : IDisposable
 
         _playbackStateService.Save(new AppPlaybackState
         {
-            CurrentTrackId = _playbackEngine.CurrentTrack?.Id,
+            CurrentTrackId = ParseTrackId(_playbackEngine.CurrentTrack?.Id),
             PositionSeconds = Math.Max(0, _playbackEngine.Position.TotalSeconds)
         });
         _lastStateSaveAt = DateTimeOffset.UtcNow;
@@ -664,6 +674,17 @@ public sealed class PlayerViewModel : IDisposable
             string.Equals(track.Id, trackId, StringComparison.Ordinal));
     }
 
+    private static ulong? ParseTrackId(string? trackId)
+    {
+        return ulong.TryParse(
+            trackId,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out var parsedTrackId)
+            ? parsedTrackId
+            : null;
+    }
+
     private void RaiseAll()
     {
         LibraryChanged?.Invoke();
@@ -695,12 +716,17 @@ public sealed class PlayerViewModel : IDisposable
     {
         if (_disposed
             || track.HasCover
-            || !_coverLoads.Add(track.Id))
+            || !_coverLoads.Add(track))
         {
             return;
         }
 
-        var cancellationToken = _coverCancellation.Token;
+        using var trackCancellation = new CancellationTokenSource();
+        _coverTrackCancellations[track] = trackCancellation;
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            _coverCancellation.Token,
+            trackCancellation.Token);
+        var cancellationToken = linkedCancellation.Token;
         try
         {
             await _coverGate.WaitAsync(cancellationToken);
@@ -774,6 +800,7 @@ public sealed class PlayerViewModel : IDisposable
                         track.Id,
                         thumbnail,
                         cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     track.SetCover(bitmap);
                     AppLog.Info($"Loaded cover for {track.FileName}.");
                     if (ReferenceEquals(track, _currentTrack))
@@ -796,7 +823,28 @@ public sealed class PlayerViewModel : IDisposable
         }
         finally
         {
-            _coverLoads.Remove(track.Id);
+            _coverLoads.Remove(track);
+            if (_coverTrackCancellations.TryGetValue(
+                    track,
+                    out var registeredCancellation)
+                && ReferenceEquals(registeredCancellation, trackCancellation))
+            {
+                _coverTrackCancellations.Remove(track);
+            }
+        }
+    }
+
+    private void CancelCoverLoad(TrackItem track)
+    {
+        if (_coverTrackCancellations.TryGetValue(track, out var cancellation))
+        {
+            try
+            {
+                cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
     }
 

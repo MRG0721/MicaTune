@@ -1,36 +1,22 @@
 // Copyright 2026 MRG0721
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using MPlayer.Models;
 
 namespace MPlayer.Services;
 
 public sealed class PlaybackStateService
 {
-    private static readonly JsonSerializerOptions _legacyJsonOptions =
-        new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters =
-        {
-            new JsonStringEnumConverter()
-        }
-    };
-
     private readonly string _statePath;
-    private readonly string _legacyJsonPath;
 
     public PlaybackStateService()
-        : this(AppPaths.PlaybackStatesPath, AppPaths.LegacyPlaybackStatesPath)
+        : this(AppPaths.PlaybackStatesPath)
     {
     }
 
-    internal PlaybackStateService(string statePath, string legacyJsonPath)
+    internal PlaybackStateService(string statePath)
     {
         _statePath = statePath;
-        _legacyJsonPath = legacyJsonPath;
     }
 
     public AppPlaybackState Load()
@@ -61,21 +47,6 @@ public sealed class PlaybackStateService
                 return mappedState;
             }
 
-            if (File.Exists(_legacyJsonPath))
-            {
-                var json = File.ReadAllText(_legacyJsonPath);
-                var state = JsonSerializer.Deserialize<AppPlaybackState>(
-                    json,
-                    _legacyJsonOptions);
-                if (state is null)
-                {
-                    return new AppPlaybackState();
-                }
-
-                Save(state);
-                return state;
-            }
-
             var defaultState = new AppPlaybackState();
             Save(defaultState);
             return defaultState;
@@ -91,8 +62,24 @@ public sealed class PlaybackStateService
     {
         try
         {
-            Directory.CreateDirectory(AppPaths.CacheDirectory);
+            var directory = Path.GetDirectoryName(_statePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             var document = PlaybackStateConfigMapper.ToDocument(state);
+            if (!PlaybackStateConfigMapper.TryMap(
+                    document,
+                    out _,
+                    out var validationError))
+            {
+                LogFailure(
+                    "Failed to validate playback cache state before save.",
+                    validationError);
+                return;
+            }
+
             if (!ConfigFileTransaction.TryWriteDocument(
                 _statePath,
                 document,

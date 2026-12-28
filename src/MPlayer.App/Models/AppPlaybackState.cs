@@ -5,7 +5,7 @@ namespace MPlayer.Models;
 
 public sealed class AppPlaybackState
 {
-    public string? CurrentTrackId { get; set; }
+    public ulong? CurrentTrackId { get; set; }
 
     public double PositionSeconds { get; set; }
 }

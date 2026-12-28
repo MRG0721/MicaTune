@@ -31,7 +31,7 @@
 20. [设计决策记录](#20-设计决策记录)
 21. [演进历史](#21-演进历史)
 22. [常见问题](#22-常见问题)
-23. [后续路线建议](#23-后续路线建议)
+23. [高优先级工程路线与后续建议](#23-高优先级工程路线与后续建议)
 24. [许可证与第三方声明](#24-许可证与第三方声明)
 
 ---
@@ -118,7 +118,7 @@ MPlayer 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、X
 - 缓存位于 `cache/covers/`，文件名为曲目 TrackID，保存系统缩略图的原始字节。
 - 启动阶段缓存未命中时直接保留回退图标，不调用 Shell 缩略图提供程序；新导入或用户主动选择/切歌时缓存未命中，才使用 Windows `StorageFile.GetThumbnailAsync(ThumbnailMode.MusicView, ...)` 并在解码成功后写入缓存。
 - 解码后的 `BitmapImage` 挂到进程内 `TrackItem.CoverImage`；磁盘缓存文件跨重启持久化。
-- 当前版本尚未在移除歌曲或清空音乐库时删除封面缓存，也未实现启动孤儿扫描或源文件变更失效。
+- 移除歌曲、清空音乐库或启动恢复时清理已失联曲目，会同步删除对应封面缓存；尚未实现全目录孤儿扫描或源文件修改时间失效。
 - 无封面时：
   - 列表行显示音乐图标。
   - 底部栏显示标题首字母。
@@ -205,7 +205,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 | 音频引擎 | `Windows.Media.Playback.MediaPlayer` |
 | 独立播放引擎 | `MPlayer.Engine`，纯 C# `net11.0` 类库 |
 | 原生持久化核心 | `MPlayer.Config.Core`（静态库、C++20 module）、`MPlayer.Config.Native`（C ABI DLL）、`MPlayer.Storage.Native`（事务 I/O DLL） |
-| 状态存储 | CFG v1，经 C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native` 解析与序列化，由 `MPlayer.Storage.Native` 事务读写；旧结构化 JSON 仅用于首次迁移读取 |
+| 状态存储 | 命令式 CFG，经 C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native` 解析与序列化，由 `MPlayer.Storage.Native` 事务读写；`autoexec.cfg`/`playback-states.cfg` 为 v1，`library.cfg` 为 v2；旧结构化 JSON 与旧 schema 不读取、不迁移 |
 | 封面读取 | Windows 音乐缩略图接口 |
 | 第三方标签解析库 | 当前没有 |
 | Web 前端 | 当前没有 |
@@ -400,14 +400,14 @@ MPlayer/
 | `NowPlayingPage.xaml.cs` | 62 | 当前曲目内容同步与紧凑高度布局 |
 | `SettingsPage.xaml` | 117 | 独立设置主页布局与外观/关于入口 |
 | `SettingsPage.xaml.cs` | 29 | 设置页导航请求事件 |
-| `PlayerViewModel.cs` | 835 | 音乐库/封面/主题/偏好协调，委托 `PlaybackEngine`，双文件持久化 |
-| `LibraryService.cs` | 484 | 文件扫描、音乐库去重、路径安全、CFG 事务读写与旧 JSON 一次性迁移 |
+| `PlayerViewModel.cs` | 883 | 音乐库/封面/主题/偏好协调，委托 `PlaybackEngine`，双文件持久化 |
+| `LibraryService.cs` | 587 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
 | `PlaybackService.cs` | 185 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配，UI 线程事件派发 |
-| `PlaybackStateService.cs` | 114 | 缓存播放状态 `cache/playback-states.cfg` 事务读写与旧 JSON 迁移 |
-| `PreferencesService.cs` | 114 | 用户偏好 `userdata/config/autoexec.cfg` 事务读写与旧 JSON 迁移 |
-| `CoverCacheService.cs` | 118 | `cache/covers/<TrackID>` 封面缓存校验与原始缩略图写入 |
-| `AppPaths.cs` | 87 | 数据目录探测、回退、CFG 与旧 JSON 路径、`cache`/`userdata` 目录创建 |
+| `PlaybackStateService.cs` | 101 | 缓存播放状态 `cache/playback-states.cfg` 写前语义校验与事务读写 |
+| `PreferencesService.cs` | 101 | 用户偏好 `userdata/config/autoexec.cfg` 写前语义校验与事务读写 |
+| `CoverCacheService.cs` | 154 | `cache/covers/<TrackID>` 封面缓存校验、原始缩略图写入与删除 |
+| `AppPaths.cs` | 78 | 数据目录探测、CFG 路径、`cache`/`userdata` 目录创建 |
 | `AppLog.cs` | 48 | 轻量文本日志，写入 `cache/mplayer.log` |
 | `TrackItem.cs` | 121 | 列表项、`TrackData` 引用、首字母、时长文本、内存封面属性 |
 | `LicenseDocument.cs` | 15 | 许可文档注册模型 |
@@ -432,8 +432,8 @@ CFG 托管持久化层规模：
 | `ConfigDiagnostic.cs` | 13 | 原生解析/序列化诊断的托管表示 |
 | `ConfigFileTransaction.cs` | 101 | 字节读取、解析、序列化、往返校验与原子写入门面 |
 | `AppPreferencesConfigMapper.cs` | 289 | 偏好领域模型与 CFG 命令之间映射、取值与默认值校验 |
-| `PlaybackStateConfigMapper.cs` | 141 | 播放状态领域模型与 CFG 命令之间映射 |
-| `LibraryConfigMapper.cs` | 140 | Root/Track 曲库模型与 CFG 记录之间映射 |
+| `PlaybackStateConfigMapper.cs` | 144 | 播放状态领域模型与 CFG 命令之间映射，`current_track_id` 使用 `ulong` |
+| `LibraryConfigMapper.cs` | 215 | `library.cfg v2` 的 `ulong` ID、显式 position 映射、排序、业务校验与写前文档校验 |
 | `ConfigNativeApi.cs` | 187 | `MPlayer.Config.Native` 稳定 C ABI 声明 |
 | `ConfigNativeClient.cs` | 382 | 解析结果、文档构造、序列化与诊断复制 |
 | `StorageNativeApi.cs` | 55 | `MPlayer.Storage.Native` C ABI 声明 |
@@ -450,7 +450,7 @@ CFG 托管持久化层规模：
 | `MPlayer.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MPlayer.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MPlayer.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MPlayer.App.Config.Tests` | 2 文件 / 310 行 | 默认 CFG、旧 JSON 迁移、服务切换、损坏文件保持与映射校验 |
+| `MPlayer.App.Config.Tests` | 2 文件 / 525 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、封面缓存删除与损坏文件保持 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MPlayerData/` 已在 `.gitignore` 中忽略。
 
@@ -514,8 +514,8 @@ App
 - `PlayerViewModel`：音乐库、封面、主题/透明/强调色与偏好协调层；把 `PlaybackEngine` 事件转换为 UI 状态，并负责双文件持久化。
 - `PlaybackService`：`IPlaybackBackend` 的 Windows 适配器，封装 `MediaPlayer`/SMTC，并将平台事件派发回 UI 线程。
 - `LibraryService`：只负责文件集合和曲目引用。
-- `PlaybackStateService`：只负责 `cache/playback-states.cfg`，并在 CFG 缺失时读取旧 `playback-states.json` 完成一次性迁移。
-- `PreferencesService`：只负责 `userdata/config/autoexec.cfg`，并在 CFG 缺失时读取旧 `autoexec.json` 完成一次性迁移。
+- `PlaybackStateService`：只负责 `cache/playback-states.cfg`；文件缺失时直接写入默认 CFG，不读取旧 JSON。
+- `PreferencesService`：只负责 `userdata/config/autoexec.cfg`；文件缺失时直接写入默认 CFG，不读取旧 JSON。
 - `ConfigFileTransaction`：通过 `Storage.Native` 读取完整字节、调用 `Config.Native` 解析/规范化、执行往返校验并原子写入；不解释业务命令。
 - `AppPreferencesConfigMapper` / `PlaybackStateConfigMapper` / `LibraryConfigMapper`：领域模型与中性 `ConfigDocument` 之间的唯一映射和业务校验层。
 - `CoverCacheService`：只负责 `cache/covers/` 中原始封面缓存的路径安全、读取检查与持久化。
@@ -568,7 +568,7 @@ App
 - `cache/playback-states.cfg`：上次曲目 ID、上次播放位置。
 - `userdata/config/autoexec.cfg`：循环模式、随机开关、音量、静音、音量滚轮步长、外观模式、透明效果偏好、手动主题色。
 
-CFG 缺失但对应的旧结构化 JSON 存在时，服务读取旧 JSON、映射并事务写入 CFG；旧 JSON 保留但不再作为后续数据源。CFG 与旧 JSON 都不存在时静默写入默认 CFG；`LibraryService` 构造时若 `userdata/playlists/library.cfg` 与旧 `library.json` 都不存在，会写入空库。此时尚未加载音乐库内容。
+CFG 缺失时服务直接静默写入当前版本的默认 CFG；旧结构化 JSON 和旧 schema 文件即使存在也会被忽略并保持原样。`LibraryService` 构造时若 `userdata/playlists/library.cfg` 不存在，会写入空的 `version 2` 曲库。此时尚未加载音乐库内容。
 
 ### 6.2 Loaded 阶段
 
@@ -577,7 +577,7 @@ CFG 缺失但对应的旧结构化 JSON 存在时，服务读取旧 JSON、映�
 1. 应用透明效果和外观页状态。
 2. 根据实际窗口尺寸计算响应式布局。
 3. 调用 `PlayerViewModel.InitializeAsync()`。
-4. `LibraryService.Restore()` 读取并清理 `userdata/playlists/library.cfg`；若 CFG 缺失则从旧 `library.json` 一次性迁移。
+4. `LibraryService.Restore()` 读取并清理 `userdata/playlists/library.cfg`；不支持的 v1 文件回退为空库且不主动覆盖原文件。
 5. 将曲目转换为 `TrackItem`，加入完整集合和过滤集合。
 6. 选择上次曲目；找不到时选择第一首。
 7. 为所有曲目启动仅缓存模式的封面后台任务（`allowShellFallback=false`），当前曲目优先；只加载 `cache/covers/<TrackID>`，缓存未命中时保留回退且不调用 Shell。
@@ -897,7 +897,7 @@ PaneFooter：
 - 顶部返回按钮返回设置页。
 - “选择模式”卡片：`ComboBox` 顺序为“跟随系统”、“深色”、“浅色”，直接替代原侧栏外观循环按钮。
 - “透明效果”卡片：开关式 `ToggleSwitch`，副标题为“取决于 Windows 是否启用了「透明效果」”。系统未启用透明效果时开关为关且禁用，并由窗口使用纯色背景；系统启用时控制是否使用 MicaBackdrop。
-- “主题色”卡片：提供“跟随系统”与 36 个 Windows 11 预设颜色。选择预设后直接更新当前主题的 `AccentFillColor*`、`AccentTextFillColor*` 与相关强调色画刷，覆盖系统强调色；选择“跟随系统”后恢复 `UISettings` 提供的系统强调色。
+- “主题色”卡片：说明文案为“设置 MPlayer 的强调色”，提供“跟随系统”与 36 个 Windows 11 预设颜色。选择预设后直接更新当前主题的 `AccentFillColor*`、`AccentTextFillColor*` 与相关强调色画刷，覆盖系统强调色；选择“跟随系统”后恢复 `UISettings` 提供的系统强调色。
 - 当前选中的主题色显示选择环与对勾，卡片底部显示“当前：跟随系统”或对应颜色名称。
 - 外观页自己维护模式选择、透明开关状态、36 个主题色选项和系统色块，并通过事件把模式/透明/主题色选择交给 `MainWindow`；`MainWindow` 继续负责实际 `RequestedTheme`、Mica、强调色资源、标题栏和持久化协调。
 
@@ -1296,33 +1296,35 @@ controls.DisplayUpdater.Update();
 
 `LibraryRoot` 表示一个被添加的目录：
 
-- `Id`：随机 4 字节十六进制，共 8 个字符。
+- `Id`：无符号 64 位自然数，`root_id` 命名空间内唯一。
 - `Path`：规范化后的绝对目录路径。
 
 `TrackEntry` 表示根目录下的一首曲目：
 
-- `Id`：曲目稳定 ID。
-- `RootId`：所属根目录。
+- `Id`：无符号 64 位自然数，`track_id` 命名空间内唯一。
+- `RootId`：所属根目录的无符号 64 位 ID。
+- `Position`：0-based 连续队列顺序 `0..N-1`，不依赖行顺序。
 - `RelativePath`：相对于根目录的路径。
 - `Title`：当前来自不带扩展名的文件名。
 
 ### 10.3 添加文件
 
-逐个文件处理：
+先规范化、过滤并按“文件名 → 完整路径”稳定排序，再逐个处理：
 
 1. `Path.GetFullPath`。
 2. 确认文件存在且扩展名受支持。
 3. Root 使用该文件的父目录。
 4. 计算相对路径。
 5. 去重。
-6. 创建 TrackEntry。
+6. 创建 TrackEntry，分配当前最小的空闲 `track_id`，追加到队列末尾。
+7. 返回顺序与本次分配的 `position` 一致，避免运行期队列和重启恢复顺序不同。
 
 ### 10.4 添加文件夹
 
 1. Root 使用用户选中的文件夹。
-2. `ScanFolder` 递归扫描。
-3. 排序后逐个加入。
-4. 返回按相对路径排序的新增曲目。
+2. `ScanFolder` 递归扫描；`AddScannedFolder` 自身仍会对传入文件按完整路径稳定排序。
+3. 排序后逐个加入，每个新增曲目分配最小空闲 `track_id`。
+4. 返回顺序与持久化的 `position` 一致，重启恢复不改变队列顺序。
 
 ### 10.5 扫描选项
 
@@ -1358,18 +1360,13 @@ rootId + relativePath（不区分大小写）
 - 同一个目录先按文件、再按目录添加会复用 Root，通常不会重复。
 - 特殊情况：如果一首深层文件先以“文件父目录”为 Root 添加，之后又以“更上层父文件夹”为 Root 添加，由于 RootId 和 RelativePath 均不同，可能形成两个条目。
 
-### 10.7 曲目 ID
+### 10.7 Root ID 与 Track ID
 
-```text
-SHA256(lowercase(rootId + "|" + relativePath with '/' separators))
-取前 8 个字节
-转十六进制小写
-```
-
-特点：
-
-- 同一 Root 内路径不变时稳定。
-- 清空库后重新添加会生成新 RootId，因此曲目 ID 也会变化。
+- `root_id` 与 `track_id` 是两个独立的 `ulong` 命名空间，均使用 0-based 无符号十进制整数。
+- 新增对象时从 `0` 开始寻找当前未占用的最小值；删除后释放的 ID 可在后续新增时复用。
+- Track ID 不依赖路径、文件内容或哈希，因此同一路径删除后重新添加会重新分配当时的最小空闲 ID。
+- ID 已释放后会被复用，所以删除 Track 时必须同时清除或替换播放状态、封面缓存；未来歌单引用也必须先解除。
+- `position` 独立表达队列顺序；ID 复用不改变现有曲目的显示顺序。
 
 ### 10.8 路径安全检查
 
@@ -1387,14 +1384,17 @@ SHA256(lowercase(rootId + "|" + relativePath with '/' separators))
 - Root 目录不存在：删除 Root。
 - Track 文件不存在：删除 Track。
 - Track 对应的 Root 无效：删除 Track。
+- 删除失联 Track 时同步删除对应封面缓存。
 - 没有任何 Track 的 Root：删除 Root。
+- 剩余 Track 重新规范为连续 `position 0..N-1`。
 - 有变化时事务重写 `userdata/playlists/library.cfg`。
 
 ### 10.10 移除与清空
 
 - 移除单曲：从 `Tracks` 删除；Root 下没有其他曲目时一起删除 Root。
-- 清空：直接替换为空 `LibraryState`。
-- 两者都不操作真实音乐文件，当前也不删除 `cache/covers/` 中对应的封面缓存文件。
+- 移除后其余曲目重新规范为连续 `position 0..N-1`。
+- 清空：直接替换为空 `LibraryState`；已释放的 ID 将在后续新增时从 `0` 起复用。
+- 两者都会删除 `cache/covers/` 中对应的封面缓存文件，但不操作真实音乐文件。
 
 ---
 
@@ -1405,11 +1405,11 @@ SHA256(lowercase(rootId + "|" + relativePath with '/' separators))
 按最终产品决策：
 
 - 创建应用级封面缓存目录 `cache/covers/`。
-- 缓存文件以曲目 TrackID 命名，例如 `cache/covers/0123456789abcdef`。
+- 缓存文件以曲目 Track ID 的十进制 `ulong` 字符串命名，例如 `cache/covers/42`。
 - 缓存保存系统缩略图的原始字节，不做二次转码或重编码，因此文件扩展名不是固定的 `.jpg`/`.png`；实际样本为 BMP 数据。
 - 缓存的图片在当前进程内解码为 `BitmapImage` 并挂到 `TrackItem.CoverImage`；磁盘缓存文件跨重启持久化。
 - 启动阶段只读取已有缓存，不调用 Windows Shell 缩略图提供程序；Shell 回退仅用于新导入或用户主动选择/切歌的曲目。
-- 当前版本仅实现缓存创建与命中，不在移除歌曲/清空音乐库时清理缓存，也不做启动孤儿扫描或源文件修改时间失效；这些作为后续工作。
+- 移除歌曲、清空音乐库或启动恢复时清理失联曲目，会删除对应缓存；尚未实现与当前曲库无关的全目录孤儿扫描或源文件修改时间失效。
 
 Windows 系统本身可能内部维护缩略图提供程序缓存；MPlayer 只读写自己的 `cache/covers/`。
 
@@ -1426,15 +1426,16 @@ Windows 系统本身可能内部维护缩略图提供程序缓存；MPlayer 只�
 
 ```csharp
 private const uint CoverDecodeWidth = 384;
-private readonly HashSet<string> _coverLoads;
+private readonly HashSet<TrackItem> _coverLoads;
+private readonly Dictionary<TrackItem, CancellationTokenSource> _coverTrackCancellations;
 private readonly SemaphoreSlim _coverGate = new(3, 3);
 private readonly CancellationTokenSource _coverCancellation = new();
 ```
 
 - 最多 3 个封面读取同时进行。
-- `_coverLoads` 防止同一曲目重复排队。
+- `_coverLoads` 按 `TrackItem` 对象防止同一曲目重复排队；复用数值 ID 的新曲目不会与旧任务冲突。
 - 已有封面的 Track 不再读取。
-- 应用关闭时取消等待中的任务。
+- 应用关闭时取消全部任务；移除或清空曲目时取消对应在途任务，且不会在取消后提交缓存。
 - 加载完成前再次确认 Track 仍在音乐库。
 - 并发上限仍为 3；缓存命中和未命中都经过同一信号量。
 
@@ -1624,7 +1625,7 @@ SystemBackdrop = new MicaBackdrop
 │  ├─ mplayer.log
 │  ├─ playback-states.cfg
 │  └─ covers/
-│     └─ <TrackID>                 （原始缩略图字节）
+│     └─ <TrackID>                 （十进制 ulong，原始缩略图字节）
 └─ userdata/
    ├─ config/
    │  └─ autoexec.cfg
@@ -1632,18 +1633,18 @@ SystemBackdrop = new MicaBackdrop
       └─ library.cfg
 ```
 
-首次启动后，`AppPaths` 创建全部目录；`AppLog.EnsureLogFile()` 创建空的 `cache/mplayer.log`；`PlaybackStateService`、`PreferencesService` 和 `LibraryService` 在 CFG 与对应旧 JSON 都不存在时事务写入默认 CFG。每个文件只保存自己的职责范围，不跨 `cache`/`userdata` 边界。
+首次启动后，`AppPaths` 创建全部目录；`AppLog.EnsureLogFile()` 创建空的 `cache/mplayer.log`；`PlaybackStateService`、`PreferencesService` 和 `LibraryService` 在当前 CFG 不存在时事务写入默认 CFG。旧结构化 JSON 是否存在不影响该流程，也不会被读取或修改。每个文件只保存自己的职责范围，不跨 `cache`/`userdata` 边界。
 
-### 13.3 CFG v1 通用持久化规则
+### 13.3 CFG 通用持久化规则
 
-三个 cfg 均采用 D-022 固定的命令式语法、UTF-8 无 BOM 和 LF 结尾，并以 `version 1` 作为该文件类型的持久化 schema 版本头。完整语法、命令表和规范写出规则见 D-022。
+三个 cfg 均采用 D-022 定义的命令式语法、UTF-8 无 BOM 和 LF 结尾；每个文件以独立的 `version <n>` 作为该文件类型的持久化 schema 版本头。当前 `autoexec.cfg` 与 `playback-states.cfg` 为 `version 1`，`library.cfg` 为 `version 2`。完整语法、命令表和规范写出规则见 D-022。
 
 - C++ `MPlayer.Config.Core` 负责纯内存 Lexer/Parser/Serializer；`MPlayer.Config.Native` 提供 C ABI。
 - C# 中性 `ConfigDocument`/`ConfigCommand`/`ConfigArgument` 是临时持久化 DTO；内存中的 `AppPreferences`、`AppPlaybackState`、`LibraryState` 仍为权威运行时数据。
 - `ConfigFileTransaction` 通过 `MPlayer.Storage.Native` 完整读取字节，先完成解析、映射和业务校验，再替换内存状态。
-- 保存时先在内存中完成序列化和 Parser 往返校验，再由 `Storage.Native` 写入目标目录内排他临时文件、调用 `FlushFileBuffers`，并使用 Windows 原子替换提交；失败时旧文件保持并清理临时文件。
-- CFG 已存在但语法、版本或业务语义无效时记录错误并回退默认状态，不主动覆盖损坏文件；CFG 缺失但旧结构化 JSON 存在时执行下述一次性迁移。
-- 未知命令忽略；标量设置命令重复出现时最后一次生效；`root`/`track` 作为记录保持列表顺序。
+- 保存时先在内存中完成领域映射和语义校验（例如 `library.cfg` 的 ID、Root 引用和连续 `position`），再序列化并执行 Parser 语法往返校验，最后由 `Storage.Native` 写入目标目录内排他临时文件、调用 `FlushFileBuffers`，并使用 Windows 原子替换提交；失败时旧文件保持并清理临时文件。
+- CFG 已存在但语法、版本或业务语义无效时记录错误并回退默认状态，加载阶段不主动覆盖原文件。
+- 未知命令忽略；标量设置命令重复出现时最后一次生效；`root`/`track` 是声明式记录，`track` 的业务顺序由显式 `position` 决定。
 
 ### 13.4 `cache/playback-states.cfg`
 
@@ -1651,7 +1652,7 @@ SystemBackdrop = new MicaBackdrop
 
 ```cfg
 version 1
-current_track_id 0123456789abcdef
+current_track_id 42
 position_seconds 42.75
 ```
 
@@ -1662,8 +1663,8 @@ position_seconds 42.75
 | `current_track_id` | `""`（无当前曲目） |
 | `position_seconds` | `0` |
 
-- 空参数 `""` 映射为 `null` 当前曲目；非空 ID 正常恢复。
-- 文件缺失且旧 `playback-states.json` 不存在时写入默认 CFG。
+- 空参数 `""` 映射为 `null` 当前曲目；非空值必须是 `ulong` 十进制 ID，旧十六进制 ID 会被拒绝并按默认播放状态回退。
+- 文件缺失时直接写入默认 CFG，不读取旧 `playback-states.json`。
 - 加载或保存异常写入日志并回退默认值或忽略失败；损坏 CFG 不会被主动覆盖。
 - `PositionSeconds` 在 ViewModel 中约束为非负；启动恢复若超过曲目时长，会按现有规则回退到结束前约 50ms。
 
@@ -1703,18 +1704,22 @@ accent_color #0078D4
 
 ### 13.6 `userdata/playlists/library.cfg`
 
-音乐库保存 Root 与曲目引用：
+`version 2` 音乐库保存 Root、曲目引用与显式顺序：
 
 ```cfg
-version 1
-root a1b2c3d4 "D:\Music\Library"
-track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "track"
+version 2
+root 0 "D:\Music\Library"
+track 2 0 0 "Artist\Album\first.flac" "first"
+track 0 0 1 "Artist\Album\second.flac" "second"
 ```
 
-- `LibraryService` 构造时若 CFG 与旧 `library.json` 都不存在，立即写入空库 CFG。
-- 加载时保持 Root 与 Track 列表顺序；重复 Root ID、空 ID/路径、错误参数数量等映射错误按损坏 CFG 处理并回退为空库。
-- 现有目录/文件存在性检查、Track 到 Root 解析、路径越界检查、去重和清理规则保持不变。
-- 加载损坏 CFG 时回退为空库且不会主动覆盖；写入使用 `Storage.Native` 临时文件和原子替换。
+- `root_id`、`track_id` 和 `position` 均以不带引号的 Invariant 十进制整数写出；`root_id`/`track_id` 为 `ulong`，`position` 为连续的 0-based `0..N-1`。
+- `LibraryService` 构造时若 CFG 不存在，立即写入空的 `version 2` 曲库；旧 `library.json` 不会读取或迁移。
+- 映射器校验版本、参数数量、十进制 ID、重复 Root/Track ID、孤立 Track、连续 position；任一错误使整个文件回退为空库。
+- 文件行顺序不承担业务顺序，加载后按显式 `position` 排序；规范写出同样按 `position` 输出。
+- 新增 Root/Track 使用各自命名空间中的最小空闲 `ulong`；删除或清空后空闲 ID 可复用。
+- 目录/文件存在性检查、Track 到 Root 解析、路径越界检查、去重和恢复清理保持有效。
+- 加载损坏或不支持的 CFG 时回退为空库且不在加载阶段覆盖；用户后续修改曲库时才会写入新的 v2 内容。
 
 ### 13.7 `cache/mplayer.log`
 
@@ -1727,16 +1732,15 @@ track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "track"
 - 不再读取或迁移数据根目录下的 `library.json`、`playback-state.json`、`mplayer.log`。
 - 运行时服务只使用 `userdata/playlists/library.cfg`、`cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 和 `cache/mplayer.log`。
 - 若根目录仍残留旧版文件，它们不会被读取、改写或删除；缺少新结构文件时，启动流程会静默创建默认新文件。
-- 从 alpha.2 等旧布局升级时，需要先使用 alpha.3 完成迁移，或手动将数据放入新结构并完成拆分为正确位置。
+- 当前 Alpha 兼容策略不提供旧布局自动迁移；旧文件保持原样，需要保留旧数据时只能手动转换或重新添加音频。
 
-### 13.9 结构化 JSON 一次性迁移
+### 13.9 Alpha 兼容策略与旧文件处理
 
-- 对每个文件类型，CFG 存在时直接读取 CFG，旧 JSON 被忽略。
-- CFG 不存在而对应的 `playback-states.json`、`autoexec.json` 或 `library.json` 存在时，由现有 C# 反序列化模型读取旧 JSON，映射为领域模型，再通过 CFG Serializer 和事务 Storage 写出新 CFG。
-- 迁移成功后旧 JSON 保留在原位置，但不再参与后续读写；应用不长期双写 JSON 与 CFG。
-- 旧 JSON 损坏时沿用原有回退策略，并且不生成覆盖它的 CFG；根目录旧布局仍不参与任何迁移。
-- 旧 JSON 的未知字段继续忽略；`root.hostName` 等遗留字段不影响迁移结果。
-- CFG schema 版本按文件类型独立维护；当前三类均为 `version 1`，不兼容变更必须提升对应版本并提供迁移。
+- `0.1.0-alpha.*` 阶段不提供跨版本兼容性保证；schema、命令语义和默认数据可以直接调整，不要求为旧 alpha 数据增加迁移层。
+- `playback-states.json`、`autoexec.json` 与 `library.json` 不再读取、迁移或写入；若它们已经存在，应用会保持原文件不变并直接创建或使用当前 CFG。
+- `library.cfg v1` 按不支持版本处理并回退为空库，加载阶段不覆盖；用户后续修改曲库时会保存为 v2。
+- CFG schema 版本按文件类型独立维护；当前 `autoexec.cfg` 与 `playback-states.cfg` 为 v1，`library.cfg` 为 v2。
+- `0.1.0` 正式版发布后，正式版建立的数据格式、行为和约定成为后续版本的兼容基线；此后不兼容变化需要版本提升与迁移设计。
 
 ---
 
@@ -1799,13 +1803,13 @@ track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "track"
 
 | 情况 | 行为 |
 |---|---|
-| 目录或文件缺失 | 启动时静默创建目录、空日志与默认 CFG；若旧结构化 JSON 存在则先执行一次性迁移 |
+| 目录或文件缺失 | 启动时静默创建目录、空日志与当前版本默认 CFG；旧结构化 JSON 不参与读取 |
 | `userdata/playlists/library.cfg` 损坏或版本不支持 | 记录错误、按空库启动，不覆盖损坏文件 |
 | `cache/playback-states.cfg` 损坏或版本不支持 | 记录错误、使用默认播放状态，不覆盖损坏文件 |
 | `userdata/config/autoexec.cfg` 损坏或版本不支持 | 记录错误、使用默认偏好，不覆盖损坏文件 |
-| 旧结构化 JSON 损坏且 CFG 不存在 | 沿用旧回退策略，记录错误且不生成覆盖用 CFG |
+| 旧结构化 JSON 或 `library.cfg v1` 存在 | 保持原文件不变但完全忽略，当前 CFG 缺失时创建默认当前版本文件 |
 | 状态/偏好保存失败 | 记录错误，播放继续 |
-| 音源文件消失 | 启动恢复时从库中移除 |
+| 音源文件消失 | 启动恢复时从库中移除、重排 `position` 并删除对应封面缓存 |
 | 媒体格式不支持 | `MediaFailed` → InfoBar Error |
 | 封面缓存无法解码 | 记录日志，回退到系统缩略图流程；成功时覆盖写入有效缓存 |
 | 封面读取失败 | 记录日志，保留回退图标 |
@@ -1901,7 +1905,7 @@ track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "track"
 - 将 `PlaybackBackendState`、媒体事件、位置和时长派发回 UI 线程。
 - 实现 `SetSourceAsync(string)`、`TrySetPosition(TimeSpan)`、`ClearSource()`、`Play()`、`Pause()`、`UpdateMetadata(TrackData)`、`UpdateTransportStatus(bool)` 和 `Dispose()`。
 
-该边界允许后续用 C++/FFmpeg 后端实现同一 `IPlaybackBackend` 契约，而 UI 与 `PlayerViewModel` 不需要直接引用底层播放器类型。
+该边界用于把播放规则、平台后端和 UI 协调分开。后续版本已确认以 C++20 重写 `MPlayer.Engine`；当前 `IPlaybackBackend` 与引擎事件/命令语义是重写时需要保持或显式迁移的行为基线，而不是要求原样复制的最终 C ABI。
 
 ### 15.3 `LibraryService`
 
@@ -1914,31 +1918,34 @@ track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "track"
 - `RemoveTrack(string)`
 - `ClearTracks()`
 
+`AddFiles`、`AddScannedFolder`、`RemoveTrack` 与 `ClearTracks` 在首次修改前会确保现有 CFG 已加载，避免调用方遗漏 `Restore()` 时用空状态覆盖已有曲库。新增文件会先过滤并稳定排序，再分配 ID 与 `position`；返回顺序和持久化顺序一致。
+
 ### 15.4 存储、缓存与路径服务
 
 - `PlaybackStateService`
   - `Load() → AppPlaybackState`
   - `Save(AppPlaybackState)`
-  - 读写 `cache/playback-states.cfg`；CFG 缺失时只读迁移旧 `playback-states.json`。
+  - 读写 `cache/playback-states.cfg`；CFG 缺失时直接写入默认状态，不读取旧 JSON。
 - `PreferencesService`
   - `Load() → AppPreferences`
   - `Save(AppPreferences)`
-  - 读写 `userdata/config/autoexec.cfg`；CFG 缺失时只读迁移旧 `autoexec.json`。
+  - 读写 `userdata/config/autoexec.cfg`；CFG 缺失时直接写入默认偏好，不读取旧 JSON。
 - `ConfigFileTransaction`
-  - 通过 `Storage.Native` 完整读取字节，调用 `Config.Native` 解析和规范化，执行往返校验后原子写入。
+  - 通过 `Storage.Native` 完整读取字节，调用 `Config.Native` 解析和规范化；服务在写入前先执行领域映射器语义校验，再由事务层执行语法往返校验与原子写入。
   - 不解释业务命令；映射与校验由 `AppPreferencesConfigMapper`、`PlaybackStateConfigMapper` 和 `LibraryConfigMapper` 负责。
 - `ConfigNativeClient` / `StorageNativeClient`
   - 封装 `MPlayer.Config.Native` 与 `MPlayer.Storage.Native` 的 C ABI、诊断复制、UTF-8 路径、内存释放和错误转换。
 - `CoverCacheService`
   - `TryGetExistingPath(string trackId, out string path)`
   - `SaveThumbnailAsync(string trackId, StorageItemThumbnail thumbnail, CancellationToken cancellationToken)`
-  - 负责 TrackID 路径安全校验、空文件判断以及原始缩略图字节的临时文件写入和原子替换；不删除旧缓存。
+  - `Delete(string trackId)`
+  - 负责 Track ID 路径安全校验、空文件判断、原始缩略图字节的临时文件写入/原子替换以及删除指定缓存。
 - `AppPaths`
   - `DataDirectory`
   - `CacheDirectory` / `CoversDirectory`
-  - `LogPath` / `PlaybackStatesPath` / `LegacyPlaybackStatesPath`
-  - `UserDataDirectory` / `ConfigDirectory` / `AutoExecPath` / `LegacyAutoExecPath`
-  - `PlaylistsDirectory` / `LibraryPath` / `LegacyLibraryPath`
+  - `LogPath` / `PlaybackStatesPath`
+  - `UserDataDirectory` / `ConfigDirectory` / `AutoExecPath`
+  - `PlaylistsDirectory` / `LibraryPath`
   - 解析可写数据根目录并创建完整子目录树。
 - `AppLog`
   - `EnsureLogFile()`
@@ -1966,6 +1973,19 @@ record TrackData(
 - 可变通知属性：`DurationText / CoverImage / HasCover`
 - 静态工具：`FormatTime(TimeSpan)`
 
+`LibraryRoot`：
+
+- `Id`：`ulong`。
+- `Path`：规范化后的绝对目录路径。
+
+`TrackEntry`：
+
+- `Id` / `RootId`：`ulong`。
+- `Position`：`int`，0-based 连续顺序。
+- `RelativePath` / `Title`：字符串。
+
+运行时 `TrackData` 和 `TrackItem` 继续使用十进制字符串形式传递 ID，以避免无必要地改动播放引擎与 UI 契约；持久化领域模型和 CFG 使用 `ulong`。
+
 `UserNotification`：
 
 ```csharp
@@ -1985,7 +2005,7 @@ record UserNotification(string Message, bool IsError = false)
 
 `AppPlaybackState`：
 
-- 仅保存 `CurrentTrackId`（默认 `null`）和 `PositionSeconds`（默认 `0`）。
+- 仅保存 `CurrentTrackId`（`ulong?`，默认 `null`）和 `PositionSeconds`（默认 `0`）。
 - `RepeatMode` 定义在 `MPlayer.Engine`；`AppThemeMode` 和 `UserNotification` 定义在 App 模型中。
 
 `AppPreferences`：
@@ -2214,8 +2234,8 @@ artifacts/
 - 新字段必须有安全默认值。
 - 避免修改已有字段含义。
 - 播放状态缓存与用户偏好必须分别写入 `cache/playback-states.cfg` 和 `userdata/config/autoexec.cfg`，不得跨文件混写。
-- 变更前先读取 D-022；兼容扩展可沿用当前版本，不兼容语法、字段或语义变化必须提升对应文件类型 schema version 并提供迁移。
-- 用当前 CFG 做缺省字段、未知命令、重复命令、损坏文件、版本不兼容、往返一致和事务失败回退验证；旧版根目录布局不再支持自动迁移，当前结构化 JSON 仅在 CFG 缺失时进行一次性迁移读取。
+- `0.1.0-alpha.*` 阶段可以推翻旧 schema，不要求兼容层或迁移；`0.1.0` 正式版发布后，正式版立下的 CFG 格式、语义和行为成为后续版本的兼容基线。
+- 用当前 CFG 做缺省字段、未知命令、重复命令、损坏文件、版本不兼容、往返一致和事务失败回退验证；旧版根目录布局、结构化 JSON 与 `library.cfg v1` 均应保持原样且不参与读取。
 
 ### 17.5 调试数据目录
 
@@ -2311,7 +2331,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 可以在 Debug 输出目录下的 `MPlayerData` 写入测试数据：
 
 - 当前布局：`userdata\playlists\library.cfg`、`userdata\config\autoexec.cfg`、`cache\playback-states.cfg`、`cache\covers\<TrackID>`。
-- 可在 CFG 缺失时放置旧结构化 `library.json`、`autoexec.json`、`playback-states.json` 验证一次性迁移；测试后确认 CFG 已生成、旧 JSON 保留且后续只读取 CFG。
+- 可在 CFG 缺失时放置旧结构化 `library.json`、`autoexec.json`、`playback-states.json`，验证应用忽略这些文件、保持其内容不变并生成当前版本默认 CFG。
+- 可放置旧 `library.cfg v1`，验证映射器按不支持版本回退空库且加载阶段不覆盖原文件。
 - 验证旧版根目录 `library.json`、`playback-state.json`、`mplayer.log` 不会被读取或迁移。
 
 测试完后应删除 `MPlayerData`，避免影响下一次验证。Release 输出目录和便携包在交付前应保持无 `MPlayerData`、`cache` 或 `userdata`。
@@ -2572,6 +2593,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### 18.24 托管配置映射、服务切换与旧 JSON 迁移
 
+> 以下记录为 alpha.10 初始落地形态；旧 JSON 自动迁移已在 18.26 中按 alpha 无兼容规则移除。
+
 - 新增 `MPlayer.App` 中性 CFG 模型、`ConfigNativeClient`/`StorageNativeClient`、`ConfigFileTransaction` 与三个领域映射器。
 - `AppPreferencesConfigMapper`、`PlaybackStateConfigMapper`、`LibraryConfigMapper` 负责命令表映射、默认值、有限数/枚举/参数数量校验和领域模型转换；领域模型仍是权威运行时数据。
 - `PreferencesService`、`PlaybackStateService`、`LibraryService` 已切换为 `autoexec.cfg`、`playback-states.cfg`、`library.cfg`：CFG 优先；CFG 缺失但旧结构化 JSON 存在时读取旧 JSON 并事务生成 CFG；旧 JSON 保留但此后被忽略。
@@ -2581,6 +2604,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Debug x64 与 Release x64 完整解决方案构建通过，四套自动化测试在两种配置下全部通过；App Debug/Release 输出目录均包含 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll`。
 
 ### 18.25 真实迁移、UI Automation 与便携包验证
+
+> 本节真实 JSON 迁移与 alpha.9 便携包属于历史验证记录，不代表当前兼容策略或 alpha.10 便携包状态。
 
 - 在备份真实 `%LocalAppData%\MPlayer` 数据后，用 Release 构建启动真实 `MPlayer` 窗口完成自动迁移；原数据为 1 个 Root、66 首曲目、当前曲目 `78dd215a58536f74` 和约 4.56 秒位置。
 - 启动后生成 `autoexec.cfg`、`playback-states.cfg` 和含 1 条 `root`、66 条 `track` 的 `library.cfg`；偏好值保持 `volume 0.72`、`repeat_mode All`、`theme_mode System` 等原值，播放位置保持 `4.5608524`。
@@ -2592,6 +2617,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 将 ZIP 解压到独立目录后启动真实 `MPlayer` 窗口，UI Automation 得到相同的 66 首曲目、当前标题和 0.72 音量；进程模块列表确认两个原生 DLL 均从解压目录加载，窗口正常关闭退出。
 - 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。`MPlayer-0.1.0-alpha.9-win-x64-portable.zip` 是版本推进前的本地验证产物；alpha.10 便携包需在正式打包时重新生成和校验哈希。
 
+### 18.26 Alpha 兼容规则重置与 `library.cfg v2`
+
+- 明确 `0.1.0-alpha.*` 阶段不保证跨版本兼容性，历史 alpha 约定可直接推翻；`0.1.0` 正式版发布后再冻结兼容基线。
+- `library.cfg` 升级为 `version 2`：`root_id`/`track_id` 使用 `ulong`，Root 与 Track 分别维护独立的 0-based 命名空间，新增时分配当前最小空闲值，删除或清空后空闲 ID 可复用。
+- Track 增加显式 `position` 字段，映射器要求文件内位置组成连续 `0..N-1`，加载后按位置排序，规范写出不依赖文件行顺序。
+- 删除曲目、清空音乐库及启动恢复清理失联曲目时重排剩余 `position`、删除对应封面缓存；封面加载按 `TrackItem` 区分，并在移除时取消在途任务，避免复用 ID 继承旧封面。
+- `PreferencesService`、`PlaybackStateService`、`LibraryService` 与 `AppPaths` 移除旧结构化 JSON 路径和反序列化代码；旧 JSON 与 `library.cfg v1` 保持原样但不参与读取或迁移。
+- `MPlayer.App.Config.Tests` 扩展为 86 项，覆盖 v2 往返、`ulong` 上界与溢出、位置连续性与重复 position、独立命名空间、最小空闲 ID 重启后复用、乱序文件/文件夹输入、写前领域校验、旧 JSON 保留但忽略、v1 回退、封面缓存删除、损坏文件不覆盖等行为。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；四套测试在两种配置下全部通过（151 / 65 / 39 / 86）。本轮未重新执行真实窗口 UI Automation，也未生成 alpha.10 便携包。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2601,7 +2636,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 不解析歌手、专辑、年份、歌词、曲目编号。
 - 标题来自文件名，不来自标签。
 - 不读取同目录 `cover.jpg/folder.jpg`。
-- 已启用应用级封面缓存，但尚未在移除歌曲/清空音乐库时清理缓存，也未实现启动孤儿扫描或源文件修改时间失效。
+- 已启用应用级封面缓存，移除/清空/失联清理会删除对应缓存；尚未实现与当前曲库无关的全目录孤儿扫描或源文件修改时间失效。
 - 封面缓存保存原始缩略图字节且文件名无扩展名，不保证所有系统缩略图提供程序返回相同图片格式。
 - 不保证所有 FLAC/OGG/M4A 文件的内嵌封面都能被系统缩略图提供程序识别。
 - 非当前且未打开过的曲目时长显示 `--:--`。
@@ -2629,14 +2664,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### 19.3 数据结构边界
 
-- 当前 `library.cfg`、`playback-states.cfg` 与 `autoexec.cfg` 均使用 `version 1` 显式 schema version；不兼容变化必须提升对应文件类型版本并提供迁移。
-- 旧结构化 JSON 在 CFG 缺失时仍会被读取并迁移为 CFG；迁移成功后 JSON 保留在原位置但不再参与读写，当前不会自动删除或归档这些遗留文件。
-- CFG 映射会拒绝不支持版本、错误参数数量、重复 Root ID、空必填字段和非法标量；损坏 CFG 不被主动覆盖。
+- `library.cfg` 使用 `version 2`；`playback-states.cfg` 与 `autoexec.cfg` 使用 `version 1`。Alpha 阶段不保证兼容；`0.1.0` 正式版发布后，正式版建立的约定才成为兼容基线。
+- 旧结构化 JSON 与 `library.cfg v1` 保持原样但不读取、不迁移；当前 CFG 缺失时创建默认当前版本文件。
+- CFG 映射会拒绝不支持版本、错误参数数量、超范围或非十进制 `ulong`、重复 Root/Track ID、孤立 Track、非连续 position、空必填字段和非法标量；损坏 CFG 不被主动覆盖。
 - 特殊添加顺序下可能因 Root 不同出现重复曲目。
 - `LibraryService.SaveState()` 现通过 CFG 事务写入并捕获/记录异常；写入失败不留下半写入文件，但当前没有用户可见的保存失败 InfoBar。
-- 清空后所有 RootId 和曲目 ID 会重新生成。
+- Root ID 与 Track ID 使用两个独立的 `ulong` 命名空间，新增时分配最小空闲值；删除或清空后 ID 可被后续新增复用。
 - 不兼容旧版根目录布局；根目录残留的旧文件不会被读取、迁移或删除。
-- 封面缓存文件与 TrackID 绑定；移除曲目、清空音乐库或在同一路径替换内嵌封面后，旧缓存当前可能继续保留/命中。
+- 封面缓存文件与十进制 Track ID 绑定；移除、清空和失联清理会删除缓存，但在同一路径直接替换内嵌封面或替换源文件后，现有机制仍不会自动失效旧缓存。
 
 ### 19.4 封面边界
 
@@ -2646,7 +2681,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 以 384 像素宽解码并保存在内存。
 - 大音乐库会同时长期持有全部成功读取的封面 `BitmapImage`，内存占用随曲库增长。
 - 当前没有列表虚拟化感知的“仅可见项读取”策略。
-- 当前不做封面缓存清理、孤儿扫描或源文件修改时间失效。
+- 移除、清空和失联清理会删除对应缓存；仍不做全目录孤儿扫描或源文件修改时间失效。
 
 ### 19.5 代码结构边界
 
@@ -2711,7 +2746,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `v0.1.0-alpha.2` 及更早版本曾采用“不缓存封面、只在会话内存保留”的规则。
 - `v0.1.0-alpha.3` 起在 `cache/covers/` 持久化封面，文件名为曲目 TrackID，保存系统缩略图原始字节，不二次转码。
 - 读取并发上限、`_coverLoads` 去重、触发时机和缓存未命中时的系统缩略图流程保持不变。
-- 缓存清理、启动孤儿扫描和源文件修改时间失效暂缓到后续工作。
+- 移除歌曲、清空音乐库和启动失联清理会删除对应缓存；全目录孤儿扫描和源文件修改时间失效暂缓到后续工作。
 
 原因：
 
@@ -2837,7 +2872,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `cache/` 固定存放日志、播放状态缓存与封面缓存。
 - `userdata/config/` 固定存放用户偏好 `autoexec.cfg`。
 - `userdata/playlists/` 固定存放音乐库及未来歌单数据，当前为 `library.cfg`。
-- 原 `playback-state.json` 先拆分为缓存播放状态与用户偏好；D-022 后将当前三个结构化文件迁移为 `cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 与 `userdata/playlists/library.cfg`，旧 JSON 仅在 CFG 缺失时用于一次性迁移。
+- 原 `playback-state.json` 先拆分为缓存播放状态与用户偏好；D-022 后当前持久化文件为 `cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 与 `userdata/playlists/library.cfg`。Alpha 阶段旧 JSON 保持原样但不读取、不迁移。
 - 首次启动自动创建目录和默认文件，缺失时静默重建；`0.1.0-alpha.4` 起不再兼容旧版根目录布局。
 
 原因：
@@ -2896,7 +2931,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 原因：
 
 - alpha.3 已建立并发布结构化数据布局，迁移层只用于 alpha.2 的一次性升级，继续保留会增加无效分支和长期维护成本。
-- alpha.4 以当前结构为唯一运行时格式；旧版用户需先使用 alpha.3 迁移或手动将数据放入新结构。
+- alpha.4 以当前结构为唯一运行时格式；后续 alpha 规则进一步明确不提供 alpha 版本间自动迁移，旧文件保持原样但不参与读取。
 
 ### D-020：统一代码风格并按单一类型拆分模型
 
@@ -2913,7 +2948,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 单类型文件能明确职责边界，降低大型模型文件的阅读和合并成本。
 - 将曲目、枚举和持久化数据保持为独立类型，为后续独立播放引擎及底层后端替换保留清晰边界。
 
-### D-021：独立纯 C# 播放引擎与可替换后端
+### D-021：独立纯 C# 播放引擎与已确认的后续 C++20 重写方向
 
 结论：
 
@@ -2921,11 +2956,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - App 通过 `IPlaybackBackend` 接入 Windows 后端；`PlaybackService` 是当前 `MediaPlayer`/SMTC 适配器。
 - `PlaybackEngine` 不引用 WinUI、WinRT、App 服务、持久化或窗口类型。
 - `PlayerViewModel` 保留音乐库、封面、主题/偏好和持久化协调，并订阅引擎事件更新 UI。
+- 后续版本已确认将 `MPlayer.Engine` 以 C++20 重写；当前纯 C# 实现是 `0.1.0` 阶段的可运行实现和边界验证载体，不是最终跨语言实现。
+- 0.x 高优先级路线要求最终完成全 C++20 收口，WinUI 3 最终也迁移到 C++/WinRT；具体收口版本由工程进度和验收条件决定，不预先绑定 `0.15.0` 等固定版本号。
+- 在真正切换实现前，应先建立平台无关行为测试和清晰职责边界；不承诺把当前 C# 内部类型或调用形状原样保留为最终 ABI。
 
 原因：
 
 - 纯 C# 引擎可以独立测试并减少 UI 与播放状态机的耦合。
-- 统一后端契约允许后续用 C++/FFmpeg 实现替换 Windows `MediaPlayer` 适配器，而不改动页面与上层持久化流程。
+- 统一后端契约与状态机行为边界使后续 C++20 重写能够复用同一套业务语义和测试基线，不把 WinUI、WinRT 或当前后端类型扩散到上层。
 - 先建立稳定接口和状态机，再逐步拆出其他 ViewModel 职责，可以控制重构风险。
 
 ### D-022：配置与本地数据持久化模块迁移到 C++20 命令式 CFG
@@ -2944,21 +2982,21 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 第一版不支持 `exec`、`alias`、变量、表达式、条件、循环、include 或其他脚本能力；也不允许 `play`、删除曲库等副作用命令。
 - `cfg` 不得直接执行任何系统命令、进程、脚本、URL 或动态代码；解析器、序列化器和 C# 命令映射层都不提供通用执行入口。
 - C++ 模块负责 UTF-8 词法/语法解析、引号、注释、参数切片、行列定位、规范序列化和错误码；不引用 WinUI、WinRT、`MediaPlayer` 或 App 服务。
-- C++ `MPlayer.Storage.Native` 负责实际文件读取、临时文件、刷盘和原子替换；C# 保留领域语义与事务提交：命令识别、版本兼容与迁移、参数数量、默认值、范围与格式校验、枚举解释、重复键策略、损坏文件回退、路径边界、候选状态构造与 UI/内存状态提交。
-- 保持现有三个数据文件的职责、路径层级和用户可见功能不变；当前活跃运行时格式为 CFG，旧结构化 JSON 只在对应 CFG 缺失时作为一次性迁移来源读取，迁移后保留但不再参与读写。
+- C++ `MPlayer.Storage.Native` 负责实际文件读取、临时文件、刷盘和原子替换；C# 保留领域语义与事务提交：命令识别、schema 版本校验、参数数量、默认值、范围与格式校验、枚举解释、重复键策略、损坏文件回退、路径边界、候选状态构造与 UI/内存状态提交。
+- 保持现有三个数据文件的职责与路径层级；当前活跃运行时格式为 CFG，旧结构化 JSON 不再读取、迁移或写入，若仍存在则保持原样。
 
 优先级与冻结边界：
 
-- C++20 原生核心、C ABI、事务 Storage、C# 映射/事务层、三个服务切换、旧 JSON 一次性迁移、App 原生 DLL 输出、四套自动化测试、真实窗口迁移和便携包解压启动均已落地并通过；D-022 的 CFG v1 持久化契约自本次验证起正式冻结，作为首个稳定版基线。
-- 进入稳定基线后不得随意改变的地基包括：CFG v1 语法与规范写出、文件类型独立的 schema 版本语义、领域模型权威性、Parser/Serializer 的纯内存无副作用边界、Storage 的事务语义、禁止执行系统命令、数据文件职责与路径层级，以及歌单自然数身份与显式顺序规则。
+- C++20 原生核心、C ABI、事务 Storage、C# 映射/事务层、三个服务、App 原生 DLL 输出和四套自动化测试均已落地。
+- `0.1.0-alpha.*` 阶段不保证跨版本兼容性；历史 alpha 的 schema、命令语义、默认值和迁移约定可以被直接推翻。当前没有旧 JSON 或 `library.cfg v1` 迁移层。
+- `0.1.0` 正式版发布时，正式构建确立的 CFG 语法、schema 版本、数据职责、事务语义、领域模型边界和身份规则成为后续版本的兼容基线；此后不兼容变化必须提供版本提升与迁移。
+- Parser/Serializer 的纯内存无副作用边界、Storage 事务语义、禁止系统命令执行、数据文件职责和路径层级继续作为当前实现约束。
 - 不冻结内部实现细节：C++ 容器与算法、Token/Command 的内部布局、模块内部组织、无外部契约变化的 C++20/23 升级，以及带版本且保持旧语义的 ABI 扩展均可演进。
-- 不兼容的语法、字段或事务语义变化必须提升对应文件类型的 schema 版本并提供迁移；不得静默改变既有版本的语义。
-- 过渡期仍保留“CFG 缺失时旧结构化 JSON 只读迁移”路径；JSON 写入已经移除。是否在后续版本删除只读迁移代码，需要根据已发布 alpha 用户的升级周期单独决定，不属于 CFG v1 运行时格式。
 
 模块职责与双向数据流：
 
 - 加载链路：C# 调用 C++ `Storage.Native` 取得完整字节快照 → C++ `Config.Core.Parser` 生成中性 `ConfigDocument` 与语法诊断 → C# 按文件类型、版本和命令表校验业务语义 → 构造完整候选领域对象 → 全部成功后提交为当前内存状态。
-- 保存链路：C# 从当前领域对象获取一致快照 → 映射成中性 `ConfigDocument` → C++ `Config.Core.Serializer` 生成规范 UTF-8 字节 → C++ `Config.Core.Parser` 往返校验 → C# 调用 C++ `Storage.Native` 完成临时文件、刷盘与原子替换。
+- 保存链路：C# 从当前领域对象获取一致快照 → 映射成中性 `ConfigDocument` → 通过对应领域映射器做语义往返校验 → C++ `Config.Core.Serializer` 生成规范 UTF-8 字节 → C++ `Config.Core.Parser` 语法往返校验 → C# 调用 C++ `Storage.Native` 完成临时文件、刷盘与原子替换。
 - `ConfigDocument` 只包含文件版本、有序语句、命令名、参数和必要的参数表示信息；不包含播放器领域对象，也不提供执行方法。
 - C# 映射层是领域模型与 `ConfigDocument` 之间的唯一适配层；替换持久化格式或升级版本时，不改变播放引擎、UI 和领域模型的数据所有权。
 
@@ -2969,23 +3007,23 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
   - `MPlayer.Config.Native`：极薄的 C ABI DLL，链接 `MPlayer.Config.Core`，向 C# 提供解析结果访问、诊断、文档构造与序列化接口。
   - `MPlayer.Storage.Native`：Windows 平台文件读写与事务模块，只负责完整字节快照读取、临时文件、刷盘和原子替换；不理解 Command 或业务语义。
 - `MPlayer.Config.Native` 与 `MPlayer.Storage.Native` 通过稳定 C ABI 向 C# 暴露能力；未来主要后端迁移到 C++20 后，原生播放后端可直接复用 `MPlayer.Config.Core` 与 `MPlayer.Storage.Native`，WinUI 3/C# 前端保持不变。
-- 实现顺序固定为：
+- 原生基础已按以下顺序落地：
   1. 定义共享的 `SourceSpan`、`SourceLocation`、`Diagnostic`、`Token`、`Command` 和结果类型。
   2. 实现 Lexer：识别命令名、裸参数、双引号参数、注释、换行和语法错误。
   3. 实现 Parser：将每行转换为 `Command`，返回版本、命令列表与带行列位置的诊断。
   4. 实现 Serializer：将 `ConfigDocument`/`Command` 转换为规范 UTF-8 字节。
   5. 实现 `MPlayer.Storage.Native`：完整快照读取与原子写入事务。
-  6. 接入 C# 映射层、事务协调、旧 JSON 迁移、运行时切换与便携包分发。
+  6. 接入 C# 映射层、事务协调、运行时切换与便携包分发。
 - Lexer 与 Parser 尽量采用零拷贝切片：Token 和参数保存输入缓冲区中的字节偏移与长度，不逐层构造字符串。
 - Parser 可以收集多个语法诊断，但为事务安全，只要存在任意语法错误，整个文档即视为无效，不应用任何命令。
-- CFG v1 的反斜杠不是转义符，Lexer 必须按字面字符处理并保留；`"` 只负责参数边界。若未来确实需要内嵌双引号，必须通过新的 schema 版本定义，例如使用 `""`，不得改用会破坏 Windows 路径可读性的反斜杠转义。
+- CFG 的反斜杠不是转义符，Lexer 必须按字面字符处理并保留；`"` 只负责参数边界。若未来确实需要内嵌双引号，必须通过新的 schema 版本定义，例如使用 `""`，不得改用会破坏 Windows 路径可读性的反斜杠转义。
 
 版本定义：
 
-- 每个 cfg 必须包含 `version <n>` 文件头；当前三类文件的 schema 版本均为 `1`。
+- 每个 cfg 必须包含 `version <n>` 文件头；当前 `autoexec.cfg` 与 `playback-states.cfg` 为 `1`，`library.cfg` 为 `2`。
 - `version` 是该文件类型的持久化 schema 版本，不是解析器内部版本、语法库版本或应用版本。
 - C++ `Parser` 只识别并返回版本号，不判断兼容性、不选择迁移逻辑；C++ `Serializer` 按调用方提供的当前支持版本写出文件头。
-- C# 根据“文件类型 + schema 版本”选择校验器与迁移器；不支持的版本必须使本次加载或保存事务失败，不能部分应用。
+- C# 根据“文件类型 + schema 版本”选择当前校验器；Alpha 阶段不提供旧版本迁移，不支持的版本必须使本次加载事务失败并回退默认状态，不能部分应用。
 - 各文件类型可以独立演进版本，不为无关文件强制同步升级。
 
 事务性规则：
@@ -3007,25 +3045,25 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 第一版采用单线程处理即可；但同一路径必须通过非递归锁或单槽串行队列保证同一时刻只有一个保存事务，不同文件不需要全局串行。
 - 命令名只允许 ASCII 标识符；中文和其他 Unicode 内容必须作为带双引号的参数值持久化，例如 `playlist_name "歌单示例"`。规范文件名保持 ASCII，例如 `library.cfg`、`playlists.cfg`，不依赖本地代码页解释中文路径。
 
-歌单身份与顺序规则：
+未来歌单身份与顺序规则（不属于 0.1.0 实施范围）：
 
 - 现有 `userdata/playlists/library.cfg` 是曲库文件而不是歌单，保留固定文件名；曲目定义仍归 `library.cfg`，歌单只通过 `track_id` 引用曲目。
 - 后续所有歌单统一保存在单个 `userdata/playlists/playlists.cfg` 中，不使用每歌单一个文件、UUID 文件名、歌单目录扫描或文件名与内部 ID 一致性检查。
-- `playlist_id` 是 `playlists.cfg` 内唯一的 0-based 自然数，按当前最大值 `+1` 单调分配，已删除 ID 不复用；它只用于身份区分，不表示显示顺序。
+- `playlist_id` 是 `playlists.cfg` 内唯一的 0-based `ulong`；新增时分配当前最小空闲值，删除且引用清理完成后可复用。它只用于身份区分，不表示显示顺序。
 - `playlist_name` 可以重复，不作为主键；重命名歌单不改变 `playlist_id`。
-- 歌单条目使用 `entry <playlist_id> <entry_id> <track_id> <position>`：`entry_id` 在所属歌单内为 0-based 自然数，单调分配且不复用；`position` 为 0-based 连续显示/播放顺序 `0..N-1`，重排只改变 `position`，不改变 `entry_id`。
+- 歌单条目使用 `entry <playlist_id> <entry_id> <track_id> <position>`：`entry_id` 在所属歌单内为 0-based `ulong`，新增时分配最小空闲值，解除引用后可复用；`position` 为 0-based 连续显示/播放顺序 `0..N-1`，重排只改变 `position`，不改变 `entry_id`。
 - 歌词使用 `lyric <playlist_id> <track_id> "<path>"`，不增加 `lyric_id`；它在具体歌单中通过 `track_id` 绑定歌曲，同一 `(playlist_id, track_id)` 仅保留一条歌词关联。路径相对于该曲目所属 LibraryRoot，并沿用 track 的路径越界校验。
 - 同一首歌在不同歌单中可以使用不同歌词；同一歌单中重复出现同一 `track_id`，或同一曲目出现在不同歌单时，都按 `(playlist_id, track_id)` 取对应歌词。
-- 当前歌单功能尚未实现，`playlists.cfg` 仅作为冻结的后续结构约定，不会由当前应用创建；未来若增加单歌单导出/分享，需要另行设计 ID 重映射或 schema 迁移，不改变当前 0-based 自然数身份规则。
+- 歌单、歌单条目和歌词管理明确不属于 `0.1.0` 阶段的实施范围；`playlists.cfg` 仅作为后续设计方向，不会由当前应用创建，开始实施时再按当时需求调整并冻结约定。
 - 歌单文件仍遵守 D-022 的版本头、规范写出、事务读写、禁止执行系统和领域模型权威规则；`playlist`、`entry`、`lyric` 的完整命令校验在实现歌单功能时补齐。
 
-CFG v1 语法规范：
+CFG 语法规范：
 
 #### 编码与基本行规则
 
 - UTF-8、无 BOM；读取兼容 LF 与 CRLF，写入统一使用 LF。
 - 不接受裸 CR、NUL 和非 Tab 的 C0 控制字符。
-- 文件可以包含空行和注释，但首个非空、非注释语句必须是 `version <schema 版本>`；当前为 `version 1`。
+- 文件可以包含空行和注释，但首个非空、非注释语句必须是 `version <schema 版本>`；具体版本由各文件类型独立决定。
 - 每条有效语句独占一行；不支持分号分隔多个语句，也不支持续行。
 - 行尾可以没有换行符，规范写出时最后一行也带 LF。
 - 引号外的 `//` 开始行尾注释，即使它紧跟在参数后面；`#` 没有特殊含义，可直接表示颜色值。
@@ -3082,7 +3120,7 @@ uint            = "0" | non-zero-digit, { ASCII-digit } ;
 | `number` | 可选正负号、十进制小数、可选指数；必须为有限值；小数点固定为 `.` | Invariant 最短往返格式 |
 | `enum` | 使用命令表指定的值，大小写不敏感 | 名称原定大小写，如 `All`、`System` |
 | `color` | 空参数，或现有规则接受的 6 位十六进制颜色 | `#RRGGBB` 或 `""` |
-| `id` | 非空十六进制 ID | 小写裸参数 |
+| `ulong` | 无符号 64 位十进制整数，范围 `0..18446744073709551615` | Invariant 十进制裸参数 |
 | `string` | 裸参数或双引号参数 | 始终输出双引号形式；空值输出 `""` |
 
 当前枚举值：
@@ -3114,7 +3152,7 @@ accent_color <#RRGGBB|"">
 `cache/playback-states.cfg`：
 
 ```text
-current_track_id <id|"">
+current_track_id <ulong|"">
 position_seconds <number>
 ```
 
@@ -3124,14 +3162,15 @@ position_seconds <number>
 
 ```text
 root <root-id> <absolute-path>
-track <track-id> <root-id> <relative-path> <title>
+track <track-id> <root-id> <position> <relative-path> <title>
 ```
 
-- `root-id` 为 8 位十六进制 ID，`track-id` 为 16 位十六进制 ID。
-- `root` 的第二个参数是绝对目录路径；`track` 的第三、四个参数分别是相对路径和标题。
+- `root-id` 与 `track-id` 为无符号 64 位十进制整数，处于两个独立命名空间。
+- `position` 为连续的 0-based `int` 顺序 `0..N-1`。
+- `root` 的第二个参数是绝对目录路径；`track` 的第四、五个参数分别是相对路径和标题。
 - 路径和标题在规范输出中始终加双引号。
-- 行顺序用于保持 Root 和 Track 列表顺序；`root`、`track` 是声明式记录命令，不是立即添加或删除的副作用操作。
-- RootId、TrackId、路径越界、去重、孤立记录和完整性仍由 C# 现有规则负责。
+- 行顺序不承担业务顺序；`track` 的显示与队列顺序由 `position` 决定。
+- Root/Track ID 唯一性、Root 引用、连续 position、路径越界、去重和完整性由 C# 映射与服务层负责。
 
 完整示例：
 
@@ -3154,17 +3193,18 @@ accent_color #0078D4
 
 ```cfg
 version 1
-current_track_id 0123456789abcdef
+current_track_id 42
 position_seconds 42.75
 ```
 
 `userdata/playlists/library.cfg`：
 
 ```cfg
-version 1
-root a1b2c3d4 "D:\Music\Library"
-root 9f8e7d6c "\\server\music"
-track 0123456789abcdef a1b2c3d4 "Artist\Album\track.flac" "夜曲"
+version 2
+root 0 "D:\Music\Library"
+root 1 "\\server\music"
+track 2 0 0 "Artist\Album\first.flac" "夜曲"
+track 0 1 1 "Artist\Album\second.flac" "第二首"
 ```
 
 #### 解析、序列化与业务错误边界
@@ -3187,22 +3227,22 @@ C++ 序列化器只报告文档结构和规范编码问题：
 C# 映射层负责语义层问题：
 
 - 未知命令、不支持的版本号、参数数量不符合命令表。
-- 非法布尔值、数字、枚举、颜色或 ID。
-- 数值越界、路径越界、重复 ID、指向不存在 Root 的 Track。
-- 根据文件类型和 `version` 选择校验器、迁移器与当前支持版本。
+- 非法布尔值、数字、枚举、颜色、`ulong` ID 或 position。
+- 数值越界、非连续 position、路径越界、重复 Root/Track ID、指向不存在 Root 的 Track。
+- 根据文件类型和 `version` 选择当前校验器与支持版本；Alpha 阶段不支持旧版本迁移。
 - 重复设置命令按最后一次生效；损坏文件的回退策略沿用现有规则。
-- 未知命令默认忽略，以兼容现有未知 JSON 字段行为。
+- 未知命令默认忽略，但不触发任何业务或系统副作用。
 - `exec`、`shell`、系统命令、进程启动、URL 或动态代码形式均不进入任何执行分发；未知命令不能触发操作系统能力。
 
 #### 规范写出
 
 `Serializer` 生成的 cfg 必须满足：
 
-- 第一条语句固定为该文件类型当前支持的 schema 版本；当前三类文件均为 `version 1`，命令名统一小写。
+- 第一条语句固定为该文件类型当前支持的 schema 版本；`autoexec.cfg` 与 `playback-states.cfg` 为 `version 1`，`library.cfg` 为 `version 2`，命令名统一小写。
 - 枚举使用规范大小写，布尔值使用小写，数字使用 Invariant 格式，颜色输出大写 `#RRGGBB`。
 - 所有 `string` 类型统一加双引号，空值输出 `""`。
 - `autoexec.cfg` 按命令表固定顺序输出；`playback-states.cfg` 按两个字段的固定顺序输出。
-- `library.cfg` 先输出全部 `root`，再输出全部 `track`，分别保持内存列表顺序。
+- `library.cfg` 先输出全部 `root`，再按 `position` 升序输出全部 `track`；Root ID、Track ID 与 position 使用 Invariant 十进制裸参数。
 - 不使用缩进、行尾空格或多语句行；使用 LF 结尾，不写 BOM。
 
 `Serializer` 只返回内存字节，不写入文件；C# 事务协调层调用 `Storage.Native` 完成临时文件、刷盘与原子替换。当前功能不变，`autoexec.cfg` 仍由程序重写。语法支持用户手工写注释，但程序重新保存时不会保留用户注释或原始行顺序；如需长期保留注释，应另行设计用户脚本文件或注释保留重写，属于后续新功能。
@@ -3215,9 +3255,10 @@ C# 映射层负责语义层问题：
 - `Storage.Native` 只提供整体字节块接口，例如 `ReadAllBytes` 与 `WriteBytesAtomic`，不解析 cfg、不理解 `Command`、不执行业务语义或系统命令。
 - 加载链路固定为：C# 调用 `Storage.Native` 读取 → C++ `Parser` → C# 命令映射与业务校验 → 候选领域对象 → 一次性提交当前状态。
 - 保存链路固定为：C# 领域快照 → `ConfigDocument` → C++ `Serializer` → C++ `Parser` 往返校验 → C# 调用 `Storage.Native` 完成临时文件刷盘与原子替换。
-- 迁移顺序固定为：冻结语法、命令词汇和版本规则 → 定义共享类型 → Lexer → Parser → Serializer → `Storage.Native` → C# 映射层与事务协调接入并保持全部既有行为 → 一次性迁移旧 JSON → 移除 JSON 正常读写；在仍支持旧版本升级的过渡期，只保留 CFG 缺失时的旧 JSON 只读迁移路径。
-- 首次启动若 `.cfg` 已存在则按事务读取；`.cfg` 不存在而旧 JSON 存在时，由现有 C# 模型读取 JSON，映射、序列化并事务写入 cfg；两者均不存在时事务写入默认 cfg。迁移后不长期双写。
-- 迁移验收必须证明所有默认值、校验范围、文件职责、启动暂停、封面缓存、队列与持久化行为均不改变；回归覆盖语法错误、Unicode、引号、路径反斜杠、重复命令、版本不兼容、短写/刷盘/替换失败、事务回滚、往返一致性、歌单重复名称、ID 冲突和旧 JSON 迁移。
+- 当前加载规则：当前 CFG 存在时按事务读取；不存在时直接创建当前版本默认 CFG。旧结构化 JSON 与旧 `library.cfg` 保持原样且不参与读取。
+- `0.1.0-alpha.*` 阶段允许直接升级文件 schema 并移除旧解析分支；不实现 alpha 版本间的兼容迁移。
+- `0.1.0` 正式版发布后，后续不兼容变化必须针对正式版建立版本提升与迁移验收。
+- 回归覆盖语法错误、Unicode、引号、路径反斜杠、重复命令、版本不兼容、短写/刷盘/替换失败、事务回滚、往返一致性、`ulong` 边界、ID 复用、position 连续性、封面缓存清理和歌单重复名称。
 - 便携发布必须显式携带或静态链接原生运行库依赖，打包脚本校验新原生 DLL，并确认解压后可以启动；不得要求用户另行安装未声明的 VC++ Runtime。
 
 原因：
@@ -3226,8 +3267,8 @@ C# 映射层负责语义层问题：
 - 将 `Parser`/`Serializer` 与文件读写模块迁移到 C++20 可作为后续原生播放后端的工程铺垫，同时保持 WinUI 3/C# 前端与领域模型职责不变。
 - 将 `Config.Core` 严格限制为纯内存、无副作用的双向转换组件，并把文件事务拆到独立的 `Storage.Native`，可以避免转换模块演变成隐藏的执行器、文件服务或业务依赖层，降低误用和后续替换成本。
 - 领域模型保持权威，可避免 commands 列表或文件结构反向约束播放器状态、UI 与后续歌单模型。
-- 每个文件类型独立 schema 版本、事务读写和 0-based 不复用歌单自然数 ID，为后续格式演进、重复名称和可靠恢复提供明确契约。
-- 先固定语法、命令边界、版本和迁移顺序，可以避免未来边实现边改格式，并确保格式迁移不改变产品行为。
+- 每个文件类型独立 schema 版本、事务读写和可复用的 0-based `ulong` 身份规则，为格式演进、重复名称和可靠恢复提供明确边界。
+- 先固定语法、命令边界、版本与事务边界，再在 Alpha 阶段按实际产品需求演进 schema；`0.1.0` 正式版发布后再冻结兼容基线。
 
 ---
 
@@ -3424,6 +3465,8 @@ C# 映射层负责语义层问题：
 
 ### 阶段十八：v0.1.0-alpha.10 C++20 CFG 持久化
 
+> 本阶段最初保留旧 JSON 一次性迁移并将 CFG v1 描述为冻结基线；这些兼容约定已在后续 Alpha 调整中中止，当前规则见 18.26 与 D-022。
+
 实现：
 
 - 新增 C++20 `MPlayer.Config.Core`、C ABI `MPlayer.Config.Native` 与事务 I/O `MPlayer.Storage.Native`，实现命令式 CFG v1 的纯内存 Lexer/Parser/Serializer、解析诊断、完整字节快照读取、临时文件刷盘和原子替换。
@@ -3462,15 +3505,15 @@ C# 映射层负责语义层问题：
 
 ### Q5：封面会在哪里缓存？
 
-位于应用数据目录下的 `cache/covers/<TrackID>`。缓存保存系统缩略图返回的原始字节，不转码、不附加扩展名；当前版本不会在移除歌曲或清空音乐库时删除对应缓存。
+位于应用数据目录下的 `cache/covers/<TrackID>`。缓存保存系统缩略图返回的原始字节，不转码、不附加扩展名；移除歌曲、清空音乐库或启动清理失联曲目时会删除对应缓存。
 
 ### Q6：移除或清空会删除音乐吗？
 
-不会。只修改 `userdata/playlists/library.cfg` 和内存集合。当前版本也不会删除 `cache/covers/` 中的封面缓存文件。
+不会删除音乐文件。只会修改 `userdata/playlists/library.cfg` 和内存集合，同时删除对应的 `cache/covers/` 封面缓存。
 
 ### Q7：为什么歌曲启动后自动消失？
 
-`Restore()` 会检查根目录和文件是否存在；源文件被移动、重命名或删除时会从音乐库移除。
+`Restore()` 会检查根目录和文件是否存在；源文件被移动、重命名或删除时会从音乐库移除，删除对应封面缓存并重排剩余曲目的 `position`。
 
 ### Q8：为什么同一首歌可能出现两次？
 
@@ -3496,15 +3539,12 @@ C# 映射层负责语义层问题：
 
 ```text
 cache\playback-states.cfg
-cache\playback-states.json          （若仍保留旧迁移文件）
 cache\covers\
 userdata\config\autoexec.cfg
-userdata\config\autoexec.json       （若仍保留旧迁移文件）
 userdata\playlists\library.cfg
-userdata\playlists\library.json     （若仍保留旧迁移文件）
 ```
 
-如果只删除 CFG 而保留旧结构化 JSON，下次启动会把旧 JSON 再次迁移为 CFG。需要彻底重置时可直接删除整个应用数据根目录（含 `cache` 与 `userdata`）。如果处于受限环境，数据目录可能在可执行文件旁的 `MPlayerData`，而不是 `%LocalAppData%\MPlayer`。`0.1.0-alpha.4` 起不再读取或迁移旧版根目录文件；从 alpha.2 升级时需先经过 alpha.3 迁移或手动放入新结构。
+旧结构化 JSON 和 `library.cfg v1` 不会影响重置结果；它们可以一并删除，也可以保留但不读取。需要彻底重置时可直接删除整个应用数据根目录（含 `cache` 与 `userdata`）。如果处于受限环境，数据目录可能在可执行文件旁的 `MPlayerData`，而不是 `%LocalAppData%\MPlayer`。
 
 不要删除或移动源音乐文件来达到“重置应用”的目的。
 
@@ -3550,7 +3590,7 @@ WinUI `InfoBar` 默认 Informational 背景自带 alpha，和页面内容叠加�
 
 ### Q22：移除歌曲会删除封面缓存吗？
 
-当前版本不会。封面缓存的移除/清空清理已列为后续工作；现有行为只保证缓存按 TrackID 命中并可跨重启复用。
+会。移除单曲、清空音乐库或启动清理失联曲目都会删除对应封面缓存；ID 可复用后，新曲目不会继承旧曲目的缓存。
 
 ### Q23：现在如何修改音量滚轮每档调节的百分比？
 
@@ -3564,24 +3604,69 @@ volume_wheel_step_percent 5
 
 ---
 
-## 23. 后续路线建议
+## 23. 高优先级工程路线与后续建议
 
-按收益和风险排序：
+`0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-### 已冻结地基：D-022 持久化
+### 高优先级主路线：0.x 最终收口为 C++20 程序
 
-- CFG v1 持久化契约已完成实现、旧 JSON 迁移、四套自动化测试、真实窗口迁移、UI Automation 和便携包解压启动验证，并正式冻结为首个稳定版基线。
-- 当前稳定地基包括：C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native`/`MPlayer.Storage.Native`、C# 中性模型与领域映射、事务协调、三个服务切换、旧 JSON 只读一次性迁移、禁止系统命令执行和标准化便携 DLL 分发。
-- 后续只允许兼容扩展；任何破坏既有 CFG v1 语义、事务或迁移行为的修改，都必须提升对应文件类型的 schema 版本并提供迁移，不能静默改变冻结契约。
-- 过渡期旧 JSON 只读迁移代码的删除需根据已发布 alpha 用户的升级周期单独决定；新版本不再写 JSON。
+这条路线优先于新增功能，是 0.x 阶段的主工程路线。0.x 最终形态的目标是：
 
-### 下一优先级：质量与结构
+- 程序保持清晰模块化；模块边界服务于独立测试、替换和增量扩展，而不是为了拆 DLL 而拆分。
+- 移除全部 C# 代码、`.csproj`、.NET Runtime 分发和临时跨语言桥接。
+- 前端为 WinUI 3 / C++/WinRT，只负责 XAML、视觉树、动画、导航、输入、对话框、可访问性与呈现状态。
+- 后端为 C++20，独占音乐库、搜索、扫描、配置、偏好、播放缓存、播放队列、错误语义、封面调度与持久化。
+- `MPlayer.Engine` 保持平台独立和可测试；在 `1.0.0-alpha.1` 开始更换 FFmpeg 之前，完成从当前 C# 引擎到 C++20 引擎及其媒体后端契约的切换。
+- 外部行为、数据格式和扩展边界在 `0.1.0` 正式版后保持兼容；内部 C# API 不属于需要保留的兼容接口。
+- 无法消除的平台约束只允许存在于 WinUI/C++/WinRT、Windows App SDK、Win32/WinRT 和 FFmpeg 等适配层，不进入领域模型和播放状态机；不把“零技术债”理解为不存在的平台约束。
 
-- 页面、正在播放页、播放栏与独立 `MPlayer.Engine` 已完成；后续拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度与外观协调职责。
-- 为 `PlaybackEngine` 增加不依赖 WinUI 的自动化测试与假 `IPlaybackBackend`，覆盖队列、随机、循环、加载竞态和结束处理。
-- 在 `IPlaybackBackend` 稳定后评估 C++/FFmpeg 后端适配器，不把 WinRT `MediaPlayer` 类型暴露给引擎。
+执行规则：
+
+- 每个领域在任何时刻只有一个权威实现；某模块迁入 C++ 并验证后，立即删除对应 C# 实现，不长期维护双逻辑。
+- 先固化行为测试，再替换实现；当前 C# `PlaybackEngine` 的队列、循环、随机、加载竞态、结束与失败行为先形成可移植测试基线。
+- 后端先迁、UI 最后迁；过渡期 C# WinUI 只调用一套 C++ 后端桥接，最终 C++/WinRT 前端直接使用 C++ AppCore 并删除过渡桥接。
+- 过渡期间不继续在 C# 中扩张新的业务能力；新增基础能力优先进入 C++ 引擎、AppCore 或原生持久化层。
+- 全部 C# 收口版本不预先绑定具体版本号。`0.3.0` 或 `0.15.0` 都只是可能的里程碑示例；只有满足验收条件时才确定版本号。
+
+推荐推进顺序（具体版本按实际进度安排）：
+
+1. 完成 `0.1.0` 地基、CFG 兼容策略和行为测试基线，同时进行 C++/WinRT WinUI 3 最小构建、绑定、自包含发布验证。
+2. 在 C++20 中实现播放状态机与假媒体后端测试，再接入 C++/WinRT Windows `MediaPlayer`/SMTC 后端，替换并删除 C# 引擎与播放服务。
+3. 把曲库、配置映射、偏好、播放状态、搜索、封面调度和错误语义迁入 C++ AppCore，并迁移全部相关测试。
+4. 逐页把 WinUI 页面和控件迁移到 C++/WinRT；页面完全迁出后立即删除对应 C# 页面、ViewModel 和服务。
+5. 满足下列退出条件后选择一个版本完成干净收口；不把收口版本作为新增功能版本。
+6. 全 C++ 收口完成后，在 `1.0.0-alpha.1` 通过已经稳定的媒体后端接口接入 FFmpeg，不改变上层队列、曲库、配置和 UI 语义。
+
+全 C++ 收口版本必须同时满足：
+
+- 仓库中不再存在 `.cs`、`.csproj` 或 C# 工程引用。
+- 发布物不包含 .NET Runtime、`MPlayer.Engine.dll` 或 C# 过渡桥接。
+- WinUI 页面和代码后置不读取 CFG、不扫描文件、不管理队列、不直接维护业务状态。
+- C++20 引擎通过不依赖 WinUI 的完整行为测试；AppCore 与持久化测试在 C++ 下覆盖现有行为矩阵。
+- Debug/Release 构建、便携打包、解压启动和 UI Automation 全部通过。
+- 第三方许可、NOTICE、打包脚本和校验清单已移除不再分发的 .NET Runtime 内容。
+
+### 当前地基：CFG 持久化与 Alpha 兼容策略
+
+- 当前地基包括：C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native`/`MPlayer.Storage.Native`、C# 中性模型与领域映射、事务协调、三个服务、禁止系统命令执行和标准化便携 DLL 分发。
+- `0.1.0-alpha.*` 阶段不保证兼容性，可以直接调整格式与行为；旧 JSON 自动迁移已移除，`library.cfg` 已升级为 v2。
+- `0.1.0` 正式版发布后，正式版所确立的 CFG 格式、语义和行为成为后续版本兼容基线，届时不兼容变化必须提供迁移。
+- `library.cfg v2` 使用独立的 `ulong` Root/Track 自然数 ID、最小空闲值复用和显式连续 `position`。
+
+### 路线内的近期工程任务
+
+- 建立 C++/WinRT WinUI 3 最小验证工程，先确认 XAML、绑定、异步事件、资源发布、自包含打包和 UI Automation 可行，再扩大迁移范围。
+- 为当前 `PlaybackEngine` 增加不依赖 WinUI 的自动化测试与假 `IPlaybackBackend`，覆盖队列、随机、循环、加载竞态和结束处理，形成后续 C++20 重写必须保持的行为基线。
+- 拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度、外观协调与持久化职责，为迁入 C++ AppCore 做准备。
+- 保持 `MPlayer.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
+- 保持原生配置、存储模块的纯内存/事务边界，并为 C# 映射器和服务的 C++ 迁移建立等价测试。
+- 在 C++ AppCore 中由单一 Track 生命周期入口统一处理曲库、播放状态、播放队列与封面缓存清理，避免依赖 WinUI 协调层维持 ID 复用安全。
+- 将批量 ID 分配、稳定排序、写前领域校验和连续 `position` 不变量迁入原生测试基线，避免仅由调用顺序保证正确性。
+
+### 其他质量改进
+
 - 为 `volumeWheelStepPercent` 接入设置 UI；当前配置字段和 `SetVolumeWheelStepPercent(double)` 接口已就绪。
-- 为封面缓存增加移除/清空清理、启动孤儿扫描和源文件修改时间失效策略。
+- 为封面缓存补充全目录孤儿扫描和源文件修改时间失效策略；移除、清空和失联清理已经完成。
 - 为 `AccentColorPalette` 解析、状态持久化、透明效果门控及页面转场方向补充自动化测试/帧采样回归。
 - 增加首次启动、空库、长标题、损坏文件、缺失文件测试矩阵。
 
@@ -3606,7 +3691,7 @@ volume_wheel_step_percent 5
 
 - 播放队列重排。
 - 最近播放、专辑、艺术家视图。
-- 歌词。
+- 歌单、歌单条目与歌词管理。
 - 播放速度。
 - 无间隙播放或其他高级音频能力。
 
@@ -3762,9 +3847,9 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] Release 输出目录没有测试用 `MPlayerData`、`cache` 或 `userdata`。
 - [ ] 首次启动自动创建 `cache/`、`cache/covers/`、`userdata/config/`、`userdata/playlists/` 以及默认日志和三个 CFG 文件。
 - [ ] 删除任一目录或文件后重启可静默重建。
-- [ ] 旧版根目录 `library.json`、`playback-state.json`、`mplayer.log` 不会被读取、迁移或删除。
-- [ ] `cache/playback-states.cfg` 仅保存曲目与位置；`userdata/config/autoexec.cfg` 仅保存用户设置；`userdata/playlists/library.cfg` 仅保存曲库引用。
-- [ ] 旧结构化 `playback-states.json`、`autoexec.json`、`library.json` 在对应 CFG 缺失时能够一次性迁移为 CFG；迁移后旧 JSON 保留但不再被读取。
+- [ ] 旧版根目录文件、结构化 `playback-states.json`/`autoexec.json`/`library.json` 与 `library.cfg v1` 均保持原样，不会被读取、迁移或删除。
+- [ ] `cache/playback-states.cfg` 仅保存曲目与位置；`userdata/config/autoexec.cfg` 仅保存用户设置；`userdata/playlists/library.cfg v2` 仅保存曲库引用、`ulong` ID 与连续 `position`。
+- [ ] Root/Track ID 使用独立命名空间与最小空闲 `ulong`，删除、清空和重启后可在引用清理完成后复用。
 - [ ] 损坏或不支持版本的 CFG 回退默认状态且原文件不被覆盖；Native Storage 事务失败不留下半写入文件或临时文件。
 - [ ] 空音乐库首启正常。
 - [ ] 添加文件/文件夹/拖放正常。
@@ -3780,7 +3865,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 启动阶段只读取已有封面缓存，不调用 Shell 缩略图；未缓存曲目保持回退且不写缓存。
 - [ ] 新导入或用户主动选择时，缓存未命中可按原流程调用 Shell 并写入缓存。
 - [ ] 有封面文件在导入或首次选择后生成 `cache/covers/<TrackID>`，重启后直接命中；无封面文件不生成缓存。
-- [ ] 封面缓存的移除/清空清理、孤儿扫描和源文件修改时间失效仍明确记录为后续工作。
+- [ ] 移除歌曲、清空音乐库和启动清理失联曲目会删除对应封面缓存；全目录孤儿扫描和源文件修改时间失效仍明确记录为后续工作。
 - [ ] 浅色、深色、跟随系统及标题栏正常。
 - [ ] 窄宽度和矮高度布局正常。
 - [ ] 播放/暂停圆按钮仍为实心 `FontIcon`（`F5B0/F8AE`），其余控制按钮保持官方 `SymbolIcon`。

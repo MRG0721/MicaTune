@@ -5,7 +5,7 @@ namespace MPlayer.Models;
 
 public sealed class LibraryRoot
 {
-    public string Id { get; set; } = string.Empty;
+    public ulong Id { get; set; }
 
     public string Path { get; set; } = string.Empty;
 }

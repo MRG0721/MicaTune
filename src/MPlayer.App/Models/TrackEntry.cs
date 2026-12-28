@@ -5,9 +5,11 @@ namespace MPlayer.Models;
 
 public sealed class TrackEntry
 {
-    public string Id { get; set; } = string.Empty;
+    public ulong Id { get; set; }
 
-    public string RootId { get; set; } = string.Empty;
+    public ulong RootId { get; set; }
+
+    public int Position { get; set; }
 
     public string RelativePath { get; set; } = string.Empty;
 

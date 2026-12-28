@@ -7,6 +7,18 @@ namespace MPlayer.Services;
 
 public sealed class CoverCacheService
 {
+    private readonly string _coversDirectory;
+
+    public CoverCacheService()
+        : this(AppPaths.CoversDirectory)
+    {
+    }
+
+    internal CoverCacheService(string coversDirectory)
+    {
+        _coversDirectory = coversDirectory;
+    }
+
     public bool TryGetExistingPath(string trackId, out string path)
     {
         path = string.Empty;
@@ -45,7 +57,7 @@ public sealed class CoverCacheService
         var temporaryPath = targetPath + ".tmp";
         try
         {
-            Directory.CreateDirectory(AppPaths.CoversDirectory);
+            Directory.CreateDirectory(_coversDirectory);
             thumbnail.Seek(0);
             using (var source = thumbnail.AsStreamForRead())
             using (var destination = new FileStream(
@@ -60,6 +72,7 @@ public sealed class CoverCacheService
                 await destination.FlushAsync(cancellationToken);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, targetPath, true);
         }
         catch (OperationCanceledException)
@@ -75,7 +88,30 @@ public sealed class CoverCacheService
         }
     }
 
-    private static bool TryResolveCachePath(string trackId, out string path)
+    public bool Delete(string trackId)
+    {
+        if (!TryResolveCachePath(trackId, out var path))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error($"Unable to delete cover cache for track {trackId}.", exception);
+            return false;
+        }
+    }
+
+    private bool TryResolveCachePath(string trackId, out string path)
     {
         path = string.Empty;
         if (string.IsNullOrWhiteSpace(trackId))
@@ -85,7 +121,7 @@ public sealed class CoverCacheService
 
         try
         {
-            var root = Path.TrimEndingDirectorySeparator(AppPaths.CoversDirectory);
+            var root = Path.TrimEndingDirectorySeparator(_coversDirectory);
             var candidate = Path.GetFullPath(Path.Combine(root, trackId));
             var rootPrefix = root + Path.DirectorySeparatorChar;
             if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))

@@ -1,9 +1,7 @@
 // Copyright 2026 MRG0721
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
+using System.Globalization;
 using MPlayer.Engine;
 using MPlayer.Models;
 
@@ -25,26 +23,23 @@ public sealed class LibraryService
     private static readonly HashSet<string> _supportedExtensionSet =
         new(SupportedExtensions, StringComparer.OrdinalIgnoreCase);
 
-    private static readonly JsonSerializerOptions _legacyJsonOptions =
-        new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true
-    };
-
     private readonly string _statePath;
-    private readonly string _legacyJsonPath;
+    private readonly CoverCacheService? _coverCacheService;
     private LibraryState _state = new();
+    private bool _isRestored;
 
-    public LibraryService()
-        : this(AppPaths.LibraryPath, AppPaths.LegacyLibraryPath)
+    public LibraryService(CoverCacheService coverCacheService)
+        : this(AppPaths.LibraryPath, coverCacheService)
     {
     }
 
-    internal LibraryService(string statePath, string legacyJsonPath)
+    internal LibraryService(
+        string statePath,
+        CoverCacheService? coverCacheService = null)
     {
         _statePath = statePath;
-        _legacyJsonPath = legacyJsonPath;
-        if (!File.Exists(_statePath) && !File.Exists(_legacyJsonPath))
+        _coverCacheService = coverCacheService;
+        if (!File.Exists(_statePath))
         {
             SaveState();
         }
@@ -52,12 +47,10 @@ public sealed class LibraryService
 
     public IReadOnlyList<TrackData> Restore()
     {
+        _isRestored = true;
         var cfgExisted = File.Exists(_statePath);
-        var legacyJsonExisted = File.Exists(_legacyJsonPath);
-        var (loadedState, migrationNeeded) = LoadState();
-        _state = loadedState;
-        var changed = !cfgExisted && !legacyJsonExisted;
-        changed |= migrationNeeded;
+        _state = LoadState();
+        var changed = !cfgExisted;
         var validRoots = new List<LibraryRoot>();
 
         foreach (var root in _state.Roots)
@@ -81,7 +74,7 @@ public sealed class LibraryService
         }
 
         _state.Roots = validRoots;
-        var rootsById = _state.Roots.ToDictionary(root => root.Id, StringComparer.Ordinal);
+        var rootsById = _state.Roots.ToDictionary(root => root.Id);
         var validTracks = new List<TrackEntry>();
 
         foreach (var track in _state.Tracks)
@@ -94,15 +87,17 @@ public sealed class LibraryService
             }
             else
             {
+                DeleteCoverCache(track);
                 changed = true;
             }
         }
 
         _state.Tracks = validTracks;
+        NormalizeTrackPositions();
 
         var usedRootIds = validTracks
             .Select(track => track.RootId)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet();
         var rootCount = _state.Roots.Count;
         _state.Roots.RemoveAll(root => !usedRootIds.Contains(root.Id));
         changed |= rootCount != _state.Roots.Count;
@@ -140,34 +135,34 @@ public sealed class LibraryService
 
     public IReadOnlyList<TrackData> AddFiles(IEnumerable<string> filePaths)
     {
+        EnsureRestored();
         var addedTracks = new List<TrackEntry>();
         var changed = false;
+        var candidateFiles = GetExistingSupportedFiles(filePaths)
+            .OrderBy(
+                Path.GetFileName,
+                StringComparer.OrdinalIgnoreCase)
+            .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var rootIdAllocator = new IdAllocator(
+            _state.Roots.Select(root => root.Id));
+        var trackIdAllocator = new IdAllocator(
+            _state.Tracks.Select(track => track.Id));
 
-        foreach (var filePath in filePaths)
+        foreach (var fullPath in candidateFiles)
         {
-            string fullPath;
-            try
-            {
-                fullPath = Path.GetFullPath(filePath);
-            }
-            catch
-            {
-                continue;
-            }
-
-            if (!File.Exists(fullPath) || !IsSupportedFile(fullPath))
-            {
-                continue;
-            }
-
             var directory = Path.GetDirectoryName(fullPath);
             if (string.IsNullOrWhiteSpace(directory))
             {
                 continue;
             }
 
-            var root = GetOrCreateRoot(directory);
-            changed |= AddTrackUnderRoot(root, fullPath, addedTracks);
+            var root = GetOrCreateRoot(directory, rootIdAllocator);
+            changed |= AddTrackUnderRoot(
+                root,
+                fullPath,
+                addedTracks,
+                trackIdAllocator);
         }
 
         if (changed)
@@ -175,28 +170,38 @@ public sealed class LibraryService
             SaveState();
         }
 
-        return BuildDataFor(addedTracks)
-            .OrderBy(track => track.FileName, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        return BuildDataFor(addedTracks).ToArray();
     }
 
     public IReadOnlyList<TrackData> AddScannedFolder(
         string folderPath,
         IReadOnlyList<string> files)
     {
+        EnsureRestored();
         var fullFolderPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath));
         if (!Directory.Exists(fullFolderPath))
         {
             return [];
         }
 
-        var root = GetOrCreateRoot(fullFolderPath);
+        var candidateFiles = GetExistingSupportedFiles(files)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var rootIdAllocator = new IdAllocator(
+            _state.Roots.Select(root => root.Id));
+        var trackIdAllocator = new IdAllocator(
+            _state.Tracks.Select(track => track.Id));
+        var root = GetOrCreateRoot(fullFolderPath, rootIdAllocator);
         var addedTracks = new List<TrackEntry>();
         var changed = false;
 
-        foreach (var filePath in files)
+        foreach (var fullPath in candidateFiles)
         {
-            changed |= AddTrackUnderRoot(root, filePath, addedTracks);
+            changed |= AddTrackUnderRoot(
+                root,
+                fullPath,
+                addedTracks,
+                trackIdAllocator);
         }
 
         if (changed)
@@ -204,42 +209,61 @@ public sealed class LibraryService
             SaveState();
         }
 
-        return BuildDataFor(addedTracks)
-            .OrderBy(track => track.RelativePath, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        return BuildDataFor(addedTracks).ToArray();
     }
 
     public bool RemoveTrack(string trackId)
     {
-        var track = _state.Tracks.FirstOrDefault(item =>
-            string.Equals(item.Id, trackId, StringComparison.Ordinal));
+        EnsureRestored();
+        if (!TryParseTrackId(trackId, out var parsedTrackId))
+        {
+            return false;
+        }
+
+        var track = _state.Tracks.FirstOrDefault(item => item.Id == parsedTrackId);
         if (track is null)
         {
             return false;
         }
 
         _state.Tracks.Remove(track);
-        if (!_state.Tracks.Any(item =>
-                string.Equals(item.RootId, track.RootId, StringComparison.Ordinal)))
+        NormalizeTrackPositions();
+        if (!_state.Tracks.Any(item => item.RootId == track.RootId))
         {
-            _state.Roots.RemoveAll(root =>
-                string.Equals(root.Id, track.RootId, StringComparison.Ordinal));
+            _state.Roots.RemoveAll(root => root.Id == track.RootId);
         }
 
+        DeleteCoverCache(track);
         SaveState();
         return true;
     }
 
     public void ClearTracks()
     {
+        EnsureRestored();
+        foreach (var track in _state.Tracks)
+        {
+            DeleteCoverCache(track);
+        }
+
         _state = new LibraryState();
+        _isRestored = true;
         SaveState();
+    }
+
+    private void EnsureRestored()
+    {
+        if (!_isRestored)
+        {
+            Restore();
+        }
     }
 
     private bool AddTrackUnderRoot(
         LibraryRoot root,
         string fullPath,
-        ICollection<TrackEntry> addedTracks)
+        ICollection<TrackEntry> addedTracks,
+        IdAllocator trackIdAllocator)
     {
         if (!File.Exists(fullPath) || !IsSupportedFile(fullPath))
         {
@@ -253,7 +277,7 @@ public sealed class LibraryService
         }
 
         var existing = _state.Tracks.FirstOrDefault(track =>
-            string.Equals(track.RootId, root.Id, StringComparison.Ordinal)
+            track.RootId == root.Id
             && string.Equals(track.RelativePath, relativePath, StringComparison.OrdinalIgnoreCase));
 
         if (existing is not null)
@@ -263,8 +287,9 @@ public sealed class LibraryService
 
         var entry = new TrackEntry
         {
-            Id = BuildTrackId(root.Id, relativePath),
+            Id = trackIdAllocator.Next(),
             RootId = root.Id,
+            Position = _state.Tracks.Count,
             RelativePath = relativePath,
             Title = Path.GetFileNameWithoutExtension(normalizedPath)
         };
@@ -274,7 +299,9 @@ public sealed class LibraryService
         return true;
     }
 
-    private LibraryRoot GetOrCreateRoot(string directory)
+    private LibraryRoot GetOrCreateRoot(
+        string directory,
+        IdAllocator rootIdAllocator)
     {
         var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         var existing = _state.Roots.FirstOrDefault(root =>
@@ -284,16 +311,9 @@ public sealed class LibraryService
             return existing;
         }
 
-        string id;
-        do
-        {
-            id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
-        }
-        while (_state.Roots.Any(root => string.Equals(root.Id, id, StringComparison.Ordinal)));
-
         var root = new LibraryRoot
         {
-            Id = id,
+            Id = rootIdAllocator.Next(),
             Path = fullPath
         };
 
@@ -308,7 +328,7 @@ public sealed class LibraryService
 
     private IReadOnlyList<TrackData> BuildDataFor(IEnumerable<TrackEntry> tracks)
     {
-        var rootsById = _state.Roots.ToDictionary(root => root.Id, StringComparer.Ordinal);
+        var rootsById = _state.Roots.ToDictionary(root => root.Id);
         var result = new List<TrackData>();
 
         foreach (var track in tracks)
@@ -322,8 +342,8 @@ public sealed class LibraryService
             var fileName = Path.GetFileName(track.RelativePath);
             var extension = Path.GetExtension(track.RelativePath).TrimStart('.').ToUpperInvariant();
             result.Add(new TrackData(
-                track.Id,
-                root.Id,
+                FormatId(track.Id),
+                FormatId(root.Id),
                 track.RelativePath,
                 fullPath,
                 track.Title,
@@ -380,14 +400,54 @@ public sealed class LibraryService
     private static bool IsSupportedFile(string path) =>
         _supportedExtensionSet.Contains(Path.GetExtension(path));
 
-    private static string BuildTrackId(string rootId, string relativePath)
+    private static IEnumerable<string> GetExistingSupportedFiles(
+        IEnumerable<string> filePaths)
     {
-        var normalized = $"{rootId}|{relativePath.Replace('\\', '/')}".ToLowerInvariant();
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
-        return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
+        foreach (var filePath in filePaths)
+        {
+            string fullPath;
+            try
+            {
+                fullPath = Path.GetFullPath(filePath);
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (File.Exists(fullPath) && IsSupportedFile(fullPath))
+            {
+                yield return fullPath;
+            }
+        }
     }
 
-    private (LibraryState State, bool MigrationNeeded) LoadState()
+    private void NormalizeTrackPositions()
+    {
+        for (var index = 0; index < _state.Tracks.Count; index++)
+        {
+            _state.Tracks[index].Position = index;
+        }
+    }
+
+    private static string FormatId(ulong id) =>
+        id.ToString(CultureInfo.InvariantCulture);
+
+    private static bool TryParseTrackId(string value, out ulong trackId)
+    {
+        return ulong.TryParse(
+            value,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out trackId);
+    }
+
+    private void DeleteCoverCache(TrackEntry track)
+    {
+        _coverCacheService?.Delete(FormatId(track.Id));
+    }
+
+    private LibraryState LoadState()
     {
         if (File.Exists(_statePath))
         {
@@ -398,7 +458,7 @@ public sealed class LibraryService
                 out var readError))
             {
                 LogFailure("Failed to read library state.", readError);
-                return (new LibraryState(), false);
+                return new LibraryState();
             }
 
             if (!LibraryConfigMapper.TryMap(
@@ -407,49 +467,13 @@ public sealed class LibraryService
                 out var mapError))
             {
                 LogFailure("Failed to map library state.", mapError);
-                return (new LibraryState(), false);
+                return new LibraryState();
             }
 
-            return (mappedState, false);
+            return mappedState;
         }
 
-        if (!File.Exists(_legacyJsonPath))
-        {
-            return (new LibraryState(), false);
-        }
-
-        try
-        {
-            var json = File.ReadAllText(_legacyJsonPath);
-            var legacyState = JsonSerializer.Deserialize<LibraryState>(
-                json,
-                _legacyJsonOptions);
-            if (legacyState is null)
-            {
-                return (new LibraryState(), false);
-            }
-
-            legacyState.Roots ??= [];
-            legacyState.Tracks ??= [];
-            var migrationDocument = LibraryConfigMapper.ToDocument(legacyState);
-            if (!LibraryConfigMapper.TryMap(
-                migrationDocument,
-                out var normalizedState,
-                out var mapError))
-            {
-                LogFailure(
-                    "Failed to validate legacy library state.",
-                    mapError);
-                return (new LibraryState(), false);
-            }
-
-            return (normalizedState, true);
-        }
-        catch (Exception exception)
-        {
-            AppLog.Error("Failed to read legacy library state.", exception);
-            return (new LibraryState(), false);
-        }
+        return new LibraryState();
     }
 
     private void SaveState()
@@ -462,7 +486,17 @@ public sealed class LibraryService
                 Directory.CreateDirectory(directory);
             }
 
-            var document = LibraryConfigMapper.ToDocument(_state);
+            if (!LibraryConfigMapper.TryToDocument(
+                    _state,
+                    out var document,
+                    out var validationError))
+            {
+                LogFailure(
+                    "Failed to validate library state before save.",
+                    validationError);
+                return;
+            }
+
             if (!ConfigFileTransaction.TryWriteDocument(
                 _statePath,
                 document,
@@ -480,5 +514,74 @@ public sealed class LibraryService
     private static void LogFailure(string message, string error)
     {
         AppLog.Error(message, new InvalidOperationException(error));
+    }
+
+    private sealed class IdAllocator
+    {
+        private readonly HashSet<ulong> _usedIds;
+        private ulong _candidate;
+        private bool _exhausted;
+
+        public IdAllocator(IEnumerable<ulong> existingIds)
+        {
+            _usedIds = existingIds.ToHashSet();
+            (_candidate, _exhausted) = FindFirstFree(_usedIds);
+        }
+
+        public ulong Next()
+        {
+            if (_exhausted)
+            {
+                throw new InvalidOperationException(
+                    "No free unsigned 64-bit IDs remain.");
+            }
+
+            var allocated = _candidate;
+            _usedIds.Add(allocated);
+            if (allocated == ulong.MaxValue)
+            {
+                _exhausted = true;
+                return allocated;
+            }
+
+            _candidate = allocated + 1;
+            while (_usedIds.Contains(_candidate))
+            {
+                if (_candidate == ulong.MaxValue)
+                {
+                    _exhausted = true;
+                    break;
+                }
+
+                _candidate++;
+            }
+
+            return allocated;
+        }
+
+        private static (ulong Candidate, bool Exhausted) FindFirstFree(
+            HashSet<ulong> usedIds)
+        {
+            ulong candidate = 0;
+            foreach (var id in usedIds.OrderBy(value => value))
+            {
+                if (id > candidate)
+                {
+                    return (candidate, false);
+                }
+
+                if (id == candidate)
+                {
+                    if (candidate == ulong.MaxValue)
+                    {
+                        return (candidate, true);
+                    }
+
+                    candidate++;
+                }
+            }
+
+            return (candidate, false);
+        }
     }
 }

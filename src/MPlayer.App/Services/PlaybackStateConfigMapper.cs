@@ -34,9 +34,23 @@ internal static class PlaybackStateConfigMapper
                         return false;
                     }
 
-                    state.CurrentTrackId = trackId.Length == 0
-                        ? null
-                        : trackId;
+                    if (trackId.Length == 0)
+                    {
+                        state.CurrentTrackId = null;
+                        break;
+                    }
+
+                    if (!ulong.TryParse(
+                        trackId,
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out var parsedTrackId))
+                    {
+                        error = $"Invalid current_track_id value '{trackId}'.";
+                        return false;
+                    }
+
+                    state.CurrentTrackId = parsedTrackId;
                     break;
 
                 case "position_seconds":
@@ -72,14 +86,12 @@ internal static class PlaybackStateConfigMapper
         ArgumentNullException.ThrowIfNull(state);
 
         var document = new ConfigDocument(SchemaVersion);
-        var trackId = state.CurrentTrackId;
-        var trackIdIsBare = !string.IsNullOrEmpty(trackId)
-            && IsHexIdentifier(trackId);
         AddCommand(
             document,
             "current_track_id",
-            trackId ?? string.Empty,
-            quoted: !trackIdIsBare);
+            state.CurrentTrackId?.ToString(CultureInfo.InvariantCulture)
+                ?? string.Empty,
+            quoted: state.CurrentTrackId is null);
 
         var position = double.IsFinite(state.PositionSeconds)
             ? state.PositionSeconds
@@ -107,15 +119,6 @@ internal static class PlaybackStateConfigMapper
 
         value = command.Arguments[0].Value;
         return true;
-    }
-
-    private static bool IsHexIdentifier(string value)
-    {
-        return value.Length > 0
-            && value.All(character =>
-                (character >= '0' && character <= '9')
-                || (character >= 'a' && character <= 'f')
-                || (character >= 'A' && character <= 'F'));
     }
 
     private static string FormatDouble(double value)
