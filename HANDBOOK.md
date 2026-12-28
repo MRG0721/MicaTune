@@ -2606,7 +2606,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 18.25 真实迁移、UI Automation 与便携包验证
 
 > 本节真实 JSON 迁移与 alpha.9 便携包属于历史验证记录，不代表当前兼容策略或 alpha.10 便携包状态。
-> 更名前生成的本地历史归档文件曾保留原始文件名与哈希；当前工作区已清理 `artifacts/`，这些历史归档不再位于本地。本手册按当前产品名统一记录。
+> 更名前生成的本地历史归档文件曾保留原始文件名与哈希；这些历史归档已在清理中删除，当前 `artifacts/` 仅用于后续重新生成的版本，本手册按当前产品名统一记录。
 
 - 在备份真实 `%LocalAppData%\MicaTune` 数据后，用 Release 构建启动真实 `MicaTune` 窗口完成自动迁移；原数据为 1 个 Root、66 首曲目、当前曲目 `78dd215a58536f74` 和约 4.56 秒位置。
 - 启动后生成 `autoexec.cfg`、`playback-states.cfg` 和含 1 条 `root`、66 条 `track` 的 `library.cfg`；偏好值保持 `volume 0.72`、`repeat_mode All`、`theme_mode System` 等原值，播放位置保持 `4.5608524`。
@@ -2616,7 +2616,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `scripts/Package-Portable.ps1` 成功生成 `artifacts/MicaTune-0.1.0-alpha.9-win-x64-portable.zip`：发布目录 559 个文件、243.39 MB，ZIP 93.98 MB，SHA-256 为 `6a83f654cb28d62b539b631e8da92762744943afeff1d798ddc61a35ca2aa130`，与 `.sha256` 一致。
 - ZIP 只有一个顶层目录，包含 `MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、`MicaTune.Engine.dll`、全部页面/资源 XBF、`MicaTune.pri`、README、LICENSE、NOTICE 和第三方声明；不含 PDB、`MicaTuneData`、`cache` 或 `userdata`。
 - 将 ZIP 解压到独立目录后启动真实 `MicaTune` 窗口，UI Automation 得到相同的 66 首曲目、当前标题和 0.72 音量；进程模块列表确认两个原生 DLL 均从解压目录加载，窗口正常关闭退出。
-- 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。该便携包属于历史验证产物，当前工作区的 `artifacts/` 已清理；后续版本需重新运行打包脚本生成并校验哈希。
+- 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。该便携包属于历史验证产物，后续清理时已删除；当前 alpha.12 的重新打包与验证见 18.28。
 
 ### 18.26 Alpha 兼容规则重置与 `library.cfg v2`
 
@@ -2636,8 +2636,20 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 旧工程名和旧 ABI 前缀在跟踪源码、项目文件和文档中清零；C ABI 使用 `mt_config_*`、`mt_storage_*`、`MT_CONFIG_*`、`MT_STORAGE_*`。
 - `v0.1.0-alpha.11` 是更名前创建的代码隔离基线标签；当前源码与文档版本已统一推进到 `0.1.0-alpha.12`。
 - 更名后的代码先在旧目录完成构建验证，随后完成工作区目录更名并清理 `.vs/`、所有 `bin/obj/` 与 `artifacts/`；再从 `MicaTune` 新路径执行干净 Restore，Debug x64 与 Release x64 完整构建和四套测试均通过（151 / 65 / 39 / 86）。
-- 当前工作区保留重新生成的 `bin/obj` 验证输出；`.vs/` 与 `artifacts/` 不存在。
-- 本轮未重新执行真实窗口 UI Automation，也未生成新的便携包。
+- 目录改名后的构建与测试完成后，又对 `0.1.0-alpha.12` 执行了真实窗口 UI Automation、便携打包与解压启动验证，结果见 18.28。
+
+### 18.28 `v0.1.0-alpha.12` 分发验证
+
+- Release 真实窗口正常启动和关闭，窗口标题为 `MicaTune`；关于页显示 `版本 0.1.0-alpha.12 · 早期开发阶段`。
+- 设置 → 外观页面可打开，主题色说明为“设置 MicaTune 的强调色”，`ThemeModeComboBox` 可访问。
+- 关于 → 开放源代码许可列表滚动收集到 17 个唯一许可条目，覆盖 MicaTune、.NET Runtime、Windows App SDK、WebView2、Windows ML、SDK BuildTools 和 System.Numerics.Tensors。
+- Release 进程加载的程序集与原生模块均来自当前输出目录；`%LocalAppData%\MicaTune` 自动创建默认 `autoexec.cfg`、`playback-states.cfg` 和空 `library.cfg v2`，关闭后无临时文件残留，Release 输出未回退创建 `MicaTuneData`。
+- `scripts/Package-Portable.ps1` 成功生成：
+  - `artifacts/MicaTune-0.1.0-alpha.12-win-x64-portable.zip`
+  - `artifacts/MicaTune-0.1.0-alpha.12-win-x64-portable.zip.sha256`
+- 发布目录 559 个文件、243.39 MB；ZIP 560 个条目、98,553,504 字节（约 93.99 MB）；SHA-256 为 `e155be254f5565354644fab9738b0bac764390063e7aa87d759d72f267ce833b`，独立重算与 `.sha256` 一致。
+- ZIP 只有一个顶层目录 `MicaTune-0.1.0-alpha.12-win-x64`，包含 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、两个原生 DLL、`MicaTune.pri`、页面/资源 XBF、自包含 .NET Runtime 与许可声明；无 PDB、`MicaTuneData`、`cache` 或 `userdata`。
+- 将 ZIP 解压到独立临时目录后启动真实窗口：关于页版本为 `0.1.0-alpha.12`，5 个 `MicaTune*` 模块全部从解压目录加载，其中两个原生 DLL 路径正确；窗口正常关闭，退出码 0，未创建便携目录回退数据，临时解压目录随后删除。
 
 ---
 
@@ -2710,7 +2722,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 依赖本机 .NET 运行时与 WebView2Loader 等传递产物；虽然不使用 WebView，但 Windows App SDK 依赖仍存在。
-- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；历史 alpha.9 临时便携包曾完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证。当前本地 `artifacts/` 已清理，alpha.10 及更名后的便携包均需重新生成并验证。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；历史 alpha.9 临时便携包曾完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证。当前 alpha.12 便携包已重新生成并通过相同验证，详见 18.28。
 
 ---
 
