@@ -1,9 +1,9 @@
-# MPlayer 项目手册
+# MicaTune 项目手册
 
 > 文档基准日期：2026-12-28
 > 适用版本：`0.1.0-alpha.10`（早期开发阶段）
 
-本文档是 MPlayer 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
+本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
 ---
 
@@ -38,7 +38,7 @@
 
 ## 1. 项目概览
 
-MPlayer 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、XAML 和 C# 实现。
+MicaTune 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、XAML 和 C# 实现。
 
 当前版本的核心定位：
 
@@ -129,8 +129,8 @@ MPlayer 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、X
 - 侧栏底部提供“设置”选项卡；原侧栏“外观”和“关于”入口均迁入设置页。
 - “设置 → 外观”页面包含：
   - **选择模式**：`ComboBox`，顺序为“跟随系统”、“深色”、“浅色”。
-  - **透明效果**：`ToggleSwitch`，副标题“取决于 Windows 是否启用了「透明效果」”。系统关闭透明效果时开关强制为关且禁用，同时 MPlayer 使用纯色背景；系统启用时允许用户开关 MPlayer 的 Mica 透明效果。
-  - **主题色**：“跟随系统”选项加 36 个 Windows 11 预设颜色；手动选择后即时覆盖 MPlayer 的强调色画刷，按钮、导航指示、滑块、开关等同步变色。
+  - **透明效果**：`ToggleSwitch`，副标题“取决于 Windows 是否启用了「透明效果」”。系统关闭透明效果时开关强制为关且禁用，同时 MicaTune 使用纯色背景；系统启用时允许用户开关 MicaTune 的 Mica 透明效果。
+  - **主题色**：“跟随系统”选项加 36 个 Windows 11 预设颜色；手动选择后即时覆盖 MicaTune 的强调色画刷，按钮、导航指示、滑块、开关等同步变色。
 - Mica 窗口背景；关闭透明效果时回退到 Fluent 纯色窗口背景。
 - 自定义 XAML 标题栏：应用图标、名称、系统最小化/最大化/关闭按钮。
 - 标题栏按钮颜色随实际主题切换。
@@ -166,9 +166,9 @@ AlbumTitle: 文件扩展名，例如 FLAC
 - 关于页显示应用图标、名称、`版本 0.1.0-alpha.10 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
-- “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MPlayer`，URL 不显示在界面上。
+- “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
 - 许可页提供 17 个离线许可/声明文档：
-  - MPlayer Apache-2.0 全文与 NOTICE。
+  - MicaTune Apache-2.0 全文与 NOTICE。
   - Microsoft .NET Runtime 11.0.1 的 MIT 许可证与第三方声明。
   - Windows App SDK、WinUI、Windows ML Runtime、WebView2、Windows SDK BuildTools、System.Numerics.Tensors 等许可证和第三方声明。
 - 其中 16 项来自程序集嵌入资源，另 1 项 Windows SDK BuildTools / SDK.NET.Ref 许可参考为 `LicenseRegistry` 内联文本；离线可查看，不依赖发布目录中的外部文本或网络。
@@ -203,9 +203,9 @@ AlbumTitle: 文件扩展名，例如 FLAC
 | Windows SDK Build Tools | `10.0.28000.3231` |
 | MSIX 工具 | 关闭，`EnableMsixTooling=false` |
 | 音频引擎 | `Windows.Media.Playback.MediaPlayer` |
-| 独立播放引擎 | `MPlayer.Engine`，纯 C# `net11.0` 类库 |
-| 原生持久化核心 | `MPlayer.Config.Core`（静态库、C++20 module）、`MPlayer.Config.Native`（C ABI DLL）、`MPlayer.Storage.Native`（事务 I/O DLL） |
-| 状态存储 | 命令式 CFG，经 C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native` 解析与序列化，由 `MPlayer.Storage.Native` 事务读写；`autoexec.cfg`/`playback-states.cfg` 为 v1，`library.cfg` 为 v2；旧结构化 JSON 与旧 schema 不读取、不迁移 |
+| 独立播放引擎 | `MicaTune.Engine`，纯 C# `net11.0` 类库 |
+| 原生持久化核心 | `MicaTune.Config.Core`（静态库、C++20 module）、`MicaTune.Config.Native`（C ABI DLL）、`MicaTune.Storage.Native`（事务 I/O DLL） |
+| 状态存储 | 命令式 CFG，经 C++20 `MicaTune.Config.Core`/`MicaTune.Config.Native` 解析与序列化，由 `MicaTune.Storage.Native` 事务读写；`autoexec.cfg`/`playback-states.cfg` 为 v1，`library.cfg` 为 v2；旧结构化 JSON 与旧 schema 不读取、不迁移 |
 | 封面读取 | Windows 音乐缩略图接口 |
 | 第三方标签解析库 | 当前没有 |
 | Web 前端 | 当前没有 |
@@ -218,18 +218,18 @@ AlbumTitle: 文件扩展名，例如 FLAC
 - MSBuild：Visual Studio 2026 `18.13.2`
 - C++：MSVC `14.52.37025`，平台工具集 `v145`
 - Windows SDK Include：`10.0.26100.0`
-- 当前机器系统强调色为绿色；MPlayer 默认跟随系统，并支持在“设置 → 外观”中手动覆盖。
+- 当前机器系统强调色为绿色；MicaTune 默认跟随系统，并支持在“设置 → 外观”中手动覆盖。
 
 ### 3.3 构建配置
 
-`MPlayer.App.csproj` 关键属性：
+`MicaTune.App.csproj` 关键属性：
 
 ```xml
 <OutputType>WinExe</OutputType>
 <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-<RootNamespace>MPlayer</RootNamespace>
-<AssemblyName>MPlayer</AssemblyName>
+<RootNamespace>MicaTune</RootNamespace>
+<AssemblyName>MicaTune</AssemblyName>
 <Version>0.1.0-alpha.10</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
@@ -262,8 +262,8 @@ AlbumTitle: 文件扩展名，例如 FLAC
 当前包含 63 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目和 4 套自动化测试程序（3 套原生、1 套托管配置测试）：
 
 ```text
-MPlayer/
-├─ MPlayer.sln
+MicaTune/
+├─ MicaTune.sln
 ├─ README.md
 ├─ HANDBOOK.md
 ├─ LICENSE
@@ -275,13 +275,13 @@ MPlayer/
 ├─ scripts/
 │  └─ Package-Portable.ps1
 ├─ tests/
-│  ├─ MPlayer.App.Config.Tests/
-│  ├─ MPlayer.Config.Tests/
-│  ├─ MPlayer.Config.Native.Tests/
-│  └─ MPlayer.Storage.Tests/
+│  ├─ MicaTune.App.Config.Tests/
+│  ├─ MicaTune.Config.Tests/
+│  ├─ MicaTune.Config.Native.Tests/
+│  └─ MicaTune.Storage.Tests/
 └─ src/
-   ├─ MPlayer.App/
-   │  ├─ MPlayer.App.csproj
+   ├─ MicaTune.App/
+   │  ├─ MicaTune.App.csproj
    │  ├─ app.manifest
    │  ├─ App.xaml
    │  ├─ App.xaml.cs
@@ -345,21 +345,21 @@ MPlayer/
    │     ├─ NowPlayingPage.xaml.cs
    │     ├─ SettingsPage.xaml
    │     └─ SettingsPage.xaml.cs
-   ├─ MPlayer.Config.Core/
-   │  ├─ MPlayer.Config.Core.vcxproj
-   │  └─ mplayer.config.ixx
-   ├─ MPlayer.Config.Native/
-   │  ├─ MPlayer.Config.Native.vcxproj
-   │  ├─ MPlayer.Config.Native.cpp
+   ├─ MicaTune.Config.Core/
+   │  ├─ MicaTune.Config.Core.vcxproj
+   │  └─ micatune.config.ixx
+   ├─ MicaTune.Config.Native/
+   │  ├─ MicaTune.Config.Native.vcxproj
+   │  ├─ MicaTune.Config.Native.cpp
    │  └─ include/
-   │     └─ MPlayer.Config.Native.h
-   ├─ MPlayer.Storage.Native/
-   │  ├─ MPlayer.Storage.Native.vcxproj
-   │  ├─ MPlayer.Storage.Native.cpp
+   │     └─ MicaTune.Config.Native.h
+   ├─ MicaTune.Storage.Native/
+   │  ├─ MicaTune.Storage.Native.vcxproj
+   │  ├─ MicaTune.Storage.Native.cpp
    │  └─ include/
-   │     └─ MPlayer.Storage.Native.h
-   └─ MPlayer.Engine/
-      ├─ MPlayer.Engine.csproj
+   │     └─ MicaTune.Storage.Native.h
+   └─ MicaTune.Engine/
+      ├─ MicaTune.Engine.csproj
       ├─ IPlaybackBackend.cs
       ├─ PlaybackBackendState.cs
       ├─ PlaybackEngine.cs
@@ -372,8 +372,8 @@ MPlayer/
 
 | 文件 | 行数 | 职责 |
 |---|---:|---|
-| `MPlayer.App.csproj` | 126 | 目标框架、版本、依赖、引擎/原生项目引用、原生 DLL 输出与发布复制、水印条件、许可资源规则 |
-| `MPlayer.Engine.csproj` | 24 | 纯 C# `net11.0` x64 播放引擎类库 |
+| `MicaTune.App.csproj` | 126 | 目标框架、版本、依赖、引擎/原生项目引用、原生 DLL 输出与发布复制、水印条件、许可资源规则 |
+| `MicaTune.Engine.csproj` | 24 | 纯 C# `net11.0` x64 播放引擎类库 |
 | `IPlaybackBackend.cs` | 45 | 平台无关播放后端抽象 |
 | `PlaybackBackendState.cs` | 11 | 后端播放状态枚举 |
 | `PlaybackEngine.cs` | 671 | 队列、随机/循环、切歌、加载竞态、播放状态与后端协调 |
@@ -408,7 +408,7 @@ MPlayer/
 | `PreferencesService.cs` | 101 | 用户偏好 `userdata/config/autoexec.cfg` 写前语义校验与事务读写 |
 | `CoverCacheService.cs` | 154 | `cache/covers/<TrackID>` 封面缓存校验、原始缩略图写入与删除 |
 | `AppPaths.cs` | 78 | 数据目录探测、CFG 路径、`cache`/`userdata` 目录创建 |
-| `AppLog.cs` | 48 | 轻量文本日志，写入 `cache/mplayer.log` |
+| `AppLog.cs` | 48 | 轻量文本日志，写入 `cache/micatune.log` |
 | `TrackItem.cs` | 121 | 列表项、`TrackData` 引用、首字母、时长文本、内存封面属性 |
 | `LicenseDocument.cs` | 15 | 许可文档注册模型 |
 | `AppPlaybackState.cs` | 11 | 缓存播放状态模型（当前曲目、位置） |
@@ -434,9 +434,9 @@ CFG 托管持久化层规模：
 | `AppPreferencesConfigMapper.cs` | 289 | 偏好领域模型与 CFG 命令之间映射、取值与默认值校验 |
 | `PlaybackStateConfigMapper.cs` | 144 | 播放状态领域模型与 CFG 命令之间映射，`current_track_id` 使用 `ulong` |
 | `LibraryConfigMapper.cs` | 215 | `library.cfg v2` 的 `ulong` ID、显式 position 映射、排序、业务校验与写前文档校验 |
-| `ConfigNativeApi.cs` | 187 | `MPlayer.Config.Native` 稳定 C ABI 声明 |
+| `ConfigNativeApi.cs` | 187 | `MicaTune.Config.Native` 稳定 C ABI 声明 |
 | `ConfigNativeClient.cs` | 382 | 解析结果、文档构造、序列化与诊断复制 |
-| `StorageNativeApi.cs` | 55 | `MPlayer.Storage.Native` C ABI 声明 |
+| `StorageNativeApi.cs` | 55 | `MicaTune.Storage.Native` C ABI 声明 |
 | `StorageNativeClient.cs` | 192 | 完整字节读取、事务写入、UTF-8 路径与错误转换 |
 | `AssemblyInfo.cs` | 6 | 托管配置测试程序集友元声明 |
 
@@ -444,15 +444,15 @@ CFG 托管持久化层规模：
 
 | 项目 | 文件/行数 | 职责 |
 |---|---:|---|
-| `MPlayer.Config.Core` | 2 文件 / 1227 行 | C++20 模块接口、共享类型、Lexer、Parser、Serializer |
-| `MPlayer.Config.Native` | 3 文件 / 884 行 | Config C ABI、解析结果访问、文档构造与序列化桥接 |
-| `MPlayer.Storage.Native` | 3 文件 / 839 行 | Windows 完整快照读取、临时文件、刷盘与原子替换 |
-| `MPlayer.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
-| `MPlayer.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
-| `MPlayer.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MPlayer.App.Config.Tests` | 2 文件 / 525 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、封面缓存删除与损坏文件保持 |
+| `MicaTune.Config.Core` | 2 文件 / 1227 行 | C++20 模块接口、共享类型、Lexer、Parser、Serializer |
+| `MicaTune.Config.Native` | 3 文件 / 884 行 | Config C ABI、解析结果访问、文档构造与序列化桥接 |
+| `MicaTune.Storage.Native` | 3 文件 / 839 行 | Windows 完整快照读取、临时文件、刷盘与原子替换 |
+| `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
+| `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
+| `MicaTune.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 525 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、封面缓存删除与损坏文件保持 |
 
-生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MPlayerData/` 已在 `.gitignore` 中忽略。
+生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MicaTuneData/` 已在 `.gitignore` 中忽略。
 
 ---
 
@@ -461,7 +461,7 @@ CFG 托管持久化层规模：
 ```text
 App
 ├─ AppLog
-│  └─ cache/mplayer.log
+│  └─ cache/micatune.log
 └─ MainWindow (XAML + code-behind)
    ├─ NavigationView / PageHost
    │  ├─ LibraryPage（Views/LibraryPage）
@@ -479,7 +479,7 @@ App
    └─ PlayerViewModel
       ├─ ObservableCollection<TrackItem>
       ├─ 主题、透明度、强调色与界面投影
-      ├─ PlaybackEngine（MPlayer.Engine，纯 C#）
+      ├─ PlaybackEngine（MicaTune.Engine，纯 C#）
       │  ├─ 队列、当前曲目、循环/随机、加载竞态与播放状态
       │  └─ IPlaybackBackend
       │     └─ PlaybackService（App 侧 Windows 适配器）
@@ -510,7 +510,7 @@ App
 - `Views/NowPlayingPage`：独立正在播放页 `UserControl`，负责当前曲目信息、封面回退和紧凑高度布局。
 - `Controls/PlayerBar`：独立底部播放栏 `UserControl`，负责播放控制显示、进度/音量滑块和音量滚轮计算，通过事件请求播放、切歌、定位、音量和静音操作。
 - `WatermarkOverlay`：独立水印组件，自包含样式、排布与尺寸响应；仅在 `EnableWatermark=true` 时参与编译，不读写播放器状态，也不拦截输入。
-- `MPlayer.Engine`：独立纯 C# `net11.0` 类库，不引用 WinUI、WinRT 或 App 服务；负责队列、循环/随机、加载竞态、播放状态机、定位与 `IPlaybackBackend` 契约。
+- `MicaTune.Engine`：独立纯 C# `net11.0` 类库，不引用 WinUI、WinRT 或 App 服务；负责队列、循环/随机、加载竞态、播放状态机、定位与 `IPlaybackBackend` 契约。
 - `PlayerViewModel`：音乐库、封面、主题/透明/强调色与偏好协调层；把 `PlaybackEngine` 事件转换为 UI 状态，并负责双文件持久化。
 - `PlaybackService`：`IPlaybackBackend` 的 Windows 适配器，封装 `MediaPlayer`/SMTC，并将平台事件派发回 UI 线程。
 - `LibraryService`：只负责文件集合和曲目引用。
@@ -519,7 +519,7 @@ App
 - `ConfigFileTransaction`：通过 `Storage.Native` 读取完整字节、调用 `Config.Native` 解析/规范化、执行往返校验并原子写入；不解释业务命令。
 - `AppPreferencesConfigMapper` / `PlaybackStateConfigMapper` / `LibraryConfigMapper`：领域模型与中性 `ConfigDocument` 之间的唯一映射和业务校验层。
 - `CoverCacheService`：只负责 `cache/covers/` 中原始封面缓存的路径安全、读取检查与持久化。
-- `AppPaths` / `AppLog`：基础设施、目录树创建与 `cache/mplayer.log`。
+- `AppPaths` / `AppLog`：基础设施、目录树创建与 `cache/micatune.log`。
 
 ### 5.2 当前数据绑定方式
 
@@ -543,7 +543,7 @@ App
 
 `App.OnLaunched`：
 
-1. 调用 `AppLog.EnsureLogFile()`，确保 `cache/mplayer.log` 存在。
+1. 调用 `AppLog.EnsureLogFile()`，确保 `cache/micatune.log` 存在。
 2. 创建 `MainWindow`。
 3. 调用 `Activate()`。
 
@@ -636,7 +636,7 @@ CFG 缺失时服务直接静默写入当前版本的默认 CFG；旧结构化 JS
 包含：
 
 - 系统强调色音乐图标底块。
-- 文字 `MPlayer`。
+- 文字 `MicaTune`。
 - 右侧系统原生命令按钮。
 - 标题栏拖拽区域由 `SetTitleBar(AppTitleBar)` 提供。
 
@@ -677,7 +677,7 @@ PaneFooter：
 
 ### 7.4 音乐库页面
 
-由 `src/MPlayer.App/Views/LibraryPage.xaml(.cs)` 独立承载，三行：
+由 `src/MicaTune.App/Views/LibraryPage.xaml(.cs)` 独立承载，三行：
 
 #### 顶部标题行
 
@@ -757,7 +757,7 @@ PaneFooter：
 
 ### 7.5 正在播放页面
 
-由 `src/MPlayer.App/Views/NowPlayingPage.xaml(.cs)` 独立承载，`ScrollViewer` + 居中 `StackPanel`；主窗口仅通过 `UpdateState` 传入曲目、标题、元数据、状态和封面，通过 `SetCompactHeight` 切换紧凑高度。
+由 `src/MicaTune.App/Views/NowPlayingPage.xaml(.cs)` 独立承载，`ScrollViewer` + 居中 `StackPanel`；主窗口仅通过 `UpdateState` 传入曲目、标题、元数据、状态和封面，通过 `SetCompactHeight` 切换紧凑高度。
 
 内容：
 
@@ -777,7 +777,7 @@ PaneFooter：
 
 ### 7.6 底部播放栏
 
-由 `src/MPlayer.App/Controls/PlayerBar.xaml(.cs)` 独立承载；显示状态通过 `UpdateState(PlayerViewModel)` 集中同步，用户操作通过 `PlayPauseRequested`、`PreviousRequested`、`NextRequested`、`ShuffleRequested`、`RepeatRequested`、`SeekRequested`、`VolumeRequested` 和 `MuteRequested` 事件交给主窗口调用 ViewModel。
+由 `src/MicaTune.App/Controls/PlayerBar.xaml(.cs)` 独立承载；显示状态通过 `UpdateState(PlayerViewModel)` 集中同步，用户操作通过 `PlayPauseRequested`、`PreviousRequested`、`NextRequested`、`ShuffleRequested`、`RepeatRequested`、`SeekRequested`、`VolumeRequested` 和 `MuteRequested` 事件交给主窗口调用 ViewModel。
 
 外层 `Border`：
 
@@ -887,26 +887,26 @@ PaneFooter：
 
 侧栏 PaneFooter 仅包含 `SettingsButton`。`SettingsPage` 是主层级页面，提供两个入口：
 
-- 实现于 `src/MPlayer.App/Views/SettingsPage.xaml(.cs)`，是独立 `UserControl`，只发出外观/关于导航请求。
+- 实现于 `src/MicaTune.App/Views/SettingsPage.xaml(.cs)`，是独立 `UserControl`，只发出外观/关于导航请求。
 - `SettingsAppearanceButton`：进入独立的 `AppearancePage`。
 - `SettingsAboutButton`：进入 `AboutPage`。
 
 `AppearancePage`：
 
-- 实现于 `src/MPlayer.App/Views/AppearancePage.xaml(.cs)`，是独立 `UserControl`。
+- 实现于 `src/MicaTune.App/Views/AppearancePage.xaml(.cs)`，是独立 `UserControl`。
 - 顶部返回按钮返回设置页。
 - “选择模式”卡片：`ComboBox` 顺序为“跟随系统”、“深色”、“浅色”，直接替代原侧栏外观循环按钮。
 - “透明效果”卡片：开关式 `ToggleSwitch`，副标题为“取决于 Windows 是否启用了「透明效果」”。系统未启用透明效果时开关为关且禁用，并由窗口使用纯色背景；系统启用时控制是否使用 MicaBackdrop。
-- “主题色”卡片：说明文案为“设置 MPlayer 的强调色”，提供“跟随系统”与 36 个 Windows 11 预设颜色。选择预设后直接更新当前主题的 `AccentFillColor*`、`AccentTextFillColor*` 与相关强调色画刷，覆盖系统强调色；选择“跟随系统”后恢复 `UISettings` 提供的系统强调色。
+- “主题色”卡片：说明文案为“设置 MicaTune 的强调色”，提供“跟随系统”与 36 个 Windows 11 预设颜色。选择预设后直接更新当前主题的 `AccentFillColor*`、`AccentTextFillColor*` 与相关强调色画刷，覆盖系统强调色；选择“跟随系统”后恢复 `UISettings` 提供的系统强调色。
 - 当前选中的主题色显示选择环与对勾，卡片底部显示“当前：跟随系统”或对应颜色名称。
 - 外观页自己维护模式选择、透明开关状态、36 个主题色选项和系统色块，并通过事件把模式/透明/主题色选择交给 `MainWindow`；`MainWindow` 继续负责实际 `RequestedTheme`、Mica、强调色资源、标题栏和持久化协调。
 
 `AboutPage`：
 
-- 实现于 `src/MPlayer.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
+- 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MPlayer、产品说明、`0.1.0-alpha.10` 信息版本和早期开发阶段标识。
+- MicaTune、产品说明、`0.1.0-alpha.10` 信息版本和早期开发阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -914,7 +914,7 @@ PaneFooter：
 
 `LicensesPage`：
 
-- 实现于 `src/MPlayer.App/Views/LicensesPage.xaml(.cs)`，是独立 `UserControl`。
+- 实现于 `src/MicaTune.App/Views/LicensesPage.xaml(.cs)`，是独立 `UserControl`。
 - 顶部返回按钮和标题“开放源代码许可”。
 - 左侧 `LicenseList`：17 个许可/声明文档。
 - 右侧 `LicenseText`：只读、可选择、自动换行、等宽字体的文本查看区。
@@ -932,7 +932,7 @@ PaneFooter：
 - 排布间距为水平 180、垂直 96；奇数行水平错开 90，形成交错重复。
 - 画布边长取窗口对角线加 120 的冗余量，并按窗口尺寸裁剪；画布尺寸变化不足 24 时不重建。
 - `IsHitTestVisible=False`，输入事件透传到下方界面；`AutomationProperties.AccessibilityView=Raw`，避免重复水印进入常规无障碍树。
-- 样式、常量和生成逻辑只存在于 `src/MPlayer.App/Controls/WatermarkOverlay.xaml(.cs)`；`MainWindow` 只保留受 `#if WATERMARK_ENABLED` 保护的挂载调用。
+- 样式、常量和生成逻辑只存在于 `src/MicaTune.App/Controls/WatermarkOverlay.xaml(.cs)`；`MainWindow` 只保留受 `#if WATERMARK_ENABLED` 保护的挂载调用。
 - 正式稳定版禁止使用 `EnableWatermark` 覆盖来保留水印；该参数只用于本地诊断。
 
 ### 7.13 页面与许可内容转场
@@ -1104,7 +1104,7 @@ ViewModel.ApplySearch(sender.Text);
 入口为关于页的 `ViewOnGithubButton`：
 
 1. 点击后调用 `Launcher.LaunchUriAsync`。
-2. 目标地址固定为 `https://github.com/MRG0721/MPlayer`，仅保存在 `GithubRepositoryUri` 中，不渲染为界面文本。
+2. 目标地址固定为 `https://github.com/MRG0721/MicaTune`，仅保存在 `GithubRepositoryUri` 中，不渲染为界面文本。
 3. 系统使用默认浏览器打开该地址。
 4. 启动失败或抛出异常时记录日志，并通过 `StatusInfoBar` 显示“无法打开浏览器”。
 
@@ -1130,7 +1130,7 @@ ViewModel.ApplySearch(sender.Text);
 
 ### 9.1 PlaybackService
 
-`MPlayer.Engine.PlaybackEngine` 负责平台无关的队列和播放状态机；`MPlayer.App.Services.PlaybackService` 实现 `IPlaybackBackend`，是 Windows 适配层。它内部只持有一个 `MediaPlayer`：
+`MicaTune.Engine.PlaybackEngine` 负责平台无关的队列和播放状态机；`MicaTune.App.Services.PlaybackService` 实现 `IPlaybackBackend`，是 Windows 适配层。它内部只持有一个 `MediaPlayer`：
 
 ```csharp
 _player = new MediaPlayer
@@ -1411,7 +1411,7 @@ rootId + relativePath（不区分大小写）
 - 启动阶段只读取已有缓存，不调用 Windows Shell 缩略图提供程序；Shell 回退仅用于新导入或用户主动选择/切歌的曲目。
 - 移除歌曲、清空音乐库或启动恢复时清理失联曲目，会删除对应缓存；尚未实现与当前曲库无关的全目录孤儿扫描或源文件修改时间失效。
 
-Windows 系统本身可能内部维护缩略图提供程序缓存；MPlayer 只读写自己的 `cache/covers/`。
+Windows 系统本身可能内部维护缩略图提供程序缓存；MicaTune 只读写自己的 `cache/covers/`。
 
 ### 11.2 触发时机
 
@@ -1563,7 +1563,7 @@ SystemBackdrop = new MicaBackdrop
 };
 ```
 
-`RootGrid` 背景透明，页面大面积容器使用半透明 Fluent 资源，不绘制复杂背景图。仅当 Windows 的 `UISettings.AdvancedEffectsEnabled` 与 MPlayer 的“透明效果”开关同时为真时启用 Mica；否则 `SystemBackdrop=null`，窗口改用纯色背景（深色 `#202020`、浅色 `#F3F3F3`）。监听 `AdvancedEffectsEnabledChanged`，系统设置变化时实时更新开关可用状态与窗口背景。
+`RootGrid` 背景透明，页面大面积容器使用半透明 Fluent 资源，不绘制复杂背景图。仅当 Windows 的 `UISettings.AdvancedEffectsEnabled` 与 MicaTune 的“透明效果”开关同时为真时启用 Mica；否则 `SystemBackdrop=null`，窗口改用纯色背景（深色 `#202020`、浅色 `#F3F3F3`）。监听 `AdvancedEffectsEnabledChanged`，系统设置变化时实时更新开关可用状态与窗口背景。
 
 当前实现只根据 `UISettings.AdvancedEffectsEnabled` 和应用内的透明效果偏好切换 `MicaBackdrop` / 纯色背景，没有检查操作系统版本或 Mica 能力。Mica 是 Windows 11 的视觉材料；Windows 11 环境已验证 Mica 表面正常，一般 Windows 10 环境目前也未观察到运行异常，但 Windows 10 Build 19041 及以上版本上实际采用何种背景材质、降级形态和开关视觉语义尚未正式记录。当前已接受的产品路线是保持渐进增强，不增加强制 OS 版本门控或 Acrylic 分支，仅在出现具体 issue 时重新评估。
 
@@ -1603,9 +1603,9 @@ SystemBackdrop = new MicaBackdrop
 
 优先级：
 
-1. `%LocalAppData%\MPlayer`
-2. 可执行文件旁的 `MPlayerData`
-3. `%TEMP%\MPlayer`
+1. `%LocalAppData%\MicaTune`
+2. 可执行文件旁的 `MicaTuneData`
+3. `%TEMP%\MicaTune`
 
 每个候选目录都会先创建完整子目录树，再进行可写探测：
 
@@ -1622,7 +1622,7 @@ SystemBackdrop = new MicaBackdrop
 ```text
 {DataDirectory}/
 ├─ cache/
-│  ├─ mplayer.log
+│  ├─ micatune.log
 │  ├─ playback-states.cfg
 │  └─ covers/
 │     └─ <TrackID>                 （十进制 ulong，原始缩略图字节）
@@ -1633,15 +1633,15 @@ SystemBackdrop = new MicaBackdrop
       └─ library.cfg
 ```
 
-首次启动后，`AppPaths` 创建全部目录；`AppLog.EnsureLogFile()` 创建空的 `cache/mplayer.log`；`PlaybackStateService`、`PreferencesService` 和 `LibraryService` 在当前 CFG 不存在时事务写入默认 CFG。旧结构化 JSON 是否存在不影响该流程，也不会被读取或修改。每个文件只保存自己的职责范围，不跨 `cache`/`userdata` 边界。
+首次启动后，`AppPaths` 创建全部目录；`AppLog.EnsureLogFile()` 创建空的 `cache/micatune.log`；`PlaybackStateService`、`PreferencesService` 和 `LibraryService` 在当前 CFG 不存在时事务写入默认 CFG。旧结构化 JSON 是否存在不影响该流程，也不会被读取或修改。每个文件只保存自己的职责范围，不跨 `cache`/`userdata` 边界。
 
 ### 13.3 CFG 通用持久化规则
 
 三个 cfg 均采用 D-022 定义的命令式语法、UTF-8 无 BOM 和 LF 结尾；每个文件以独立的 `version <n>` 作为该文件类型的持久化 schema 版本头。当前 `autoexec.cfg` 与 `playback-states.cfg` 为 `version 1`，`library.cfg` 为 `version 2`。完整语法、命令表和规范写出规则见 D-022。
 
-- C++ `MPlayer.Config.Core` 负责纯内存 Lexer/Parser/Serializer；`MPlayer.Config.Native` 提供 C ABI。
+- C++ `MicaTune.Config.Core` 负责纯内存 Lexer/Parser/Serializer；`MicaTune.Config.Native` 提供 C ABI。
 - C# 中性 `ConfigDocument`/`ConfigCommand`/`ConfigArgument` 是临时持久化 DTO；内存中的 `AppPreferences`、`AppPlaybackState`、`LibraryState` 仍为权威运行时数据。
-- `ConfigFileTransaction` 通过 `MPlayer.Storage.Native` 完整读取字节，先完成解析、映射和业务校验，再替换内存状态。
+- `ConfigFileTransaction` 通过 `MicaTune.Storage.Native` 完整读取字节，先完成解析、映射和业务校验，再替换内存状态。
 - 保存时先在内存中完成领域映射和语义校验（例如 `library.cfg` 的 ID、Root 引用和连续 `position`），再序列化并执行 Parser 语法往返校验，最后由 `Storage.Native` 写入目标目录内排他临时文件、调用 `FlushFileBuffers`，并使用 Windows 原子替换提交；失败时旧文件保持并清理临时文件。
 - CFG 已存在但语法、版本或业务语义无效时记录错误并回退默认状态，加载阶段不主动覆盖原文件。
 - 未知命令忽略；标量设置命令重复出现时最后一次生效；`root`/`track` 是声明式记录，`track` 的业务顺序由显式 `position` 决定。
@@ -1721,16 +1721,16 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 - 目录/文件存在性检查、Track 到 Root 解析、路径越界检查、去重和恢复清理保持有效。
 - 加载损坏或不支持的 CFG 时回退为空库且不在加载阶段覆盖；用户后续修改曲库时才会写入新的 v2 内容。
 
-### 13.7 `cache/mplayer.log`
+### 13.7 `cache/micatune.log`
 
-日志文件位置为 `cache/mplayer.log`，启动时确保存在；格式和错误处理见第 14 节。
+日志文件位置为 `cache/micatune.log`，启动时确保存在；格式和错误处理见第 14 节。
 
 ### 13.8 旧版根目录布局兼容性
 
 `0.1.0-alpha.4` 已移除旧版根目录布局的迁移兼容：
 
-- 不再读取或迁移数据根目录下的 `library.json`、`playback-state.json`、`mplayer.log`。
-- 运行时服务只使用 `userdata/playlists/library.cfg`、`cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 和 `cache/mplayer.log`。
+- 不再读取或迁移数据根目录下的 `library.json`、`playback-state.json`、`micatune.log`。
+- 运行时服务只使用 `userdata/playlists/library.cfg`、`cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 和 `cache/micatune.log`。
 - 若根目录仍残留旧版文件，它们不会被读取、改写或删除；缺少新结构文件时，启动流程会静默创建默认新文件。
 - 当前 Alpha 兼容策略不提供旧布局自动迁移；旧文件保持原样，需要保留旧数据时只能手动转换或重新添加音频。
 
@@ -1751,7 +1751,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 日志文件：
 
 ```text
-{DataDirectory}/cache/mplayer.log
+{DataDirectory}/cache/micatune.log
 ```
 
 单行格式：
@@ -1840,7 +1840,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 | `VolumeWheelStepPercent` | `double` | 滚轮每档音量百分比，默认 2；0 表示禁用 |
 | `RepeatMode` | `RepeatMode` | 循环模式 |
 | `ThemeMode` | `AppThemeMode` | 外观模式 |
-| `TransparencyEnabled` | `bool` | MPlayer 透明效果偏好 |
+| `TransparencyEnabled` | `bool` | MicaTune 透明效果偏好 |
 | `AccentColorHex` | `string?` | 手动主题色；`null` 表示跟随系统 |
 | `Position` | `TimeSpan` | 当前进度 |
 | `Duration` | `TimeSpan` | 总时长 |
@@ -1892,20 +1892,20 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 
 ### 15.2 `PlaybackEngine` 与 `PlaybackService`
 
-`MPlayer.Engine.PlaybackEngine`（纯 C#，`src/MPlayer.Engine/PlaybackEngine.cs`）：
+`MicaTune.Engine.PlaybackEngine`（纯 C#，`src/MicaTune.Engine/PlaybackEngine.cs`）：
 
 - 持有完整播放队列、当前 `TrackData`、随机历史和重复模式。
 - 处理异步加载版本、待定位/待自动播放、媒体打开/结束/失败、时长/进度和播放状态机。
 - 通过 `IPlaybackBackend` 调用平台后端，并对外发送 `StateChanged`、`StateSaveRequested`、`PlayingChanged`、`PositionUpdated`、`TrackOpened`、`DurationUpdated`、`OpenFailed` 和 `PlaybackFailed`。
 - 不引用 WinUI、WinRT、`StorageFile`、`MediaPlayer`、App 服务或持久化实现。
 
-`MPlayer.App.Services.PlaybackService`（实现 `IPlaybackBackend`）：
+`MicaTune.App.Services.PlaybackService`（实现 `IPlaybackBackend`）：
 
 - 封装 `MediaPlayer` 与 SMTC。
 - 将 `PlaybackBackendState`、媒体事件、位置和时长派发回 UI 线程。
 - 实现 `SetSourceAsync(string)`、`TrySetPosition(TimeSpan)`、`ClearSource()`、`Play()`、`Pause()`、`UpdateMetadata(TrackData)`、`UpdateTransportStatus(bool)` 和 `Dispose()`。
 
-该边界用于把播放规则、平台后端和 UI 协调分开。后续版本已确认以 C++20 重写 `MPlayer.Engine`；当前 `IPlaybackBackend` 与引擎事件/命令语义是重写时需要保持或显式迁移的行为基线，而不是要求原样复制的最终 C ABI。
+该边界用于把播放规则、平台后端和 UI 协调分开。后续版本已确认以 C++20 重写 `MicaTune.Engine`；当前 `IPlaybackBackend` 与引擎事件/命令语义是重写时需要保持或显式迁移的行为基线，而不是要求原样复制的最终 C ABI。
 
 ### 15.3 `LibraryService`
 
@@ -1934,7 +1934,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
   - 通过 `Storage.Native` 完整读取字节，调用 `Config.Native` 解析和规范化；服务在写入前先执行领域映射器语义校验，再由事务层执行语法往返校验与原子写入。
   - 不解释业务命令；映射与校验由 `AppPreferencesConfigMapper`、`PlaybackStateConfigMapper` 和 `LibraryConfigMapper` 负责。
 - `ConfigNativeClient` / `StorageNativeClient`
-  - 封装 `MPlayer.Config.Native` 与 `MPlayer.Storage.Native` 的 C ABI、诊断复制、UTF-8 路径、内存释放和错误转换。
+  - 封装 `MicaTune.Config.Native` 与 `MicaTune.Storage.Native` 的 C ABI、诊断复制、UTF-8 路径、内存释放和错误转换。
 - `CoverCacheService`
   - `TryGetExistingPath(string trackId, out string path)`
   - `SaveThumbnailAsync(string trackId, StorageItemThumbnail thumbnail, CancellationToken cancellationToken)`
@@ -1950,11 +1950,11 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 - `AppLog`
   - `EnsureLogFile()`
   - `Info(string)` / `Error(string, Exception)`
-  - 写入 `cache/mplayer.log`。
+  - 写入 `cache/micatune.log`。
 
 ### 15.5 模型
 
-`TrackData`（`MPlayer.Engine`）：
+`TrackData`（`MicaTune.Engine`）：
 
 ```csharp
 record TrackData(
@@ -2006,7 +2006,7 @@ record UserNotification(string Message, bool IsError = false)
 `AppPlaybackState`：
 
 - 仅保存 `CurrentTrackId`（`ulong?`，默认 `null`）和 `PositionSeconds`（默认 `0`）。
-- `RepeatMode` 定义在 `MPlayer.Engine`；`AppThemeMode` 和 `UserNotification` 定义在 App 模型中。
+- `RepeatMode` 定义在 `MicaTune.Engine`；`AppThemeMode` 和 `UserNotification` 定义在 App 模型中。
 
 `AppPreferences`：
 
@@ -2021,7 +2021,7 @@ record UserNotification(string Message, bool IsError = false)
 
 ### 15.6 `WatermarkOverlay`
 
-- 文件：`src/MPlayer.App/Controls/WatermarkOverlay.xaml(.cs)`。
+- 文件：`src/MicaTune.App/Controls/WatermarkOverlay.xaml(.cs)`。
 - 类型：`public sealed partial class WatermarkOverlay : UserControl`。
 - 编译条件：仅 `EnableWatermark=true` 时包含该类型和 XAML 页面；默认由 `Version` 的 `-alpha`/`-beta`/`-rc` 预发布后缀触发，命令行覆盖仅限本地诊断。
 - 职责：渲染全窗口 `testing` 水印，自行处理画布尺寸、裁剪、重复排布和窗口缩放响应。
@@ -2035,9 +2035,9 @@ record UserNotification(string Message, bool IsError = false)
 
 ### 16.1 Visual Studio
 
-1. 打开 `MPlayer.sln`。
+1. 打开 `MicaTune.sln`。
 2. 选择 `Debug | x64` 或 `Release | x64`。
-3. 生成 `MPlayer.App`。
+3. 生成 `MicaTune.App`。
 
 ### 16.2 命令行
 
@@ -2045,7 +2045,7 @@ Debug：
 
 ```powershell
 & 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe' `
-  '.\src\MPlayer.App\MPlayer.App.csproj' `
+  '.\src\MicaTune.App\MicaTune.App.csproj' `
   /restore /m /p:Configuration=Debug /p:Platform=x64 /p:NuGetAudit=false /v:minimal
 ```
 
@@ -2053,17 +2053,17 @@ Release：
 
 ```powershell
 & 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe' `
-  '.\MPlayer.sln' `
+  '.\MicaTune.sln' `
   /restore /m /p:Configuration=Release /p:Platform=x64 /p:NuGetAudit=false /v:minimal
 ```
 
-原生 C++20 项目、三套原生契约测试与一套托管配置测试已纳入 `MPlayer.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
+原生 C++20 项目、三套原生契约测试与一套托管配置测试已纳入 `MicaTune.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
 
 ```powershell
-& '.\tests\MPlayer.Config.Tests\bin\x64\Debug\MPlayer.Config.Tests.exe'
-& '.\tests\MPlayer.Config.Native.Tests\bin\x64\Debug\MPlayer.Config.Native.Tests.exe'
-& '.\tests\MPlayer.Storage.Tests\bin\x64\Debug\MPlayer.Storage.Tests.exe'
-& '.\tests\MPlayer.App.Config.Tests\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\MPlayer.App.Config.Tests.exe'
+& '.\tests\MicaTune.Config.Tests\bin\x64\Debug\MicaTune.Config.Tests.exe'
+& '.\tests\MicaTune.Config.Native.Tests\bin\x64\Debug\MicaTune.Config.Native.Tests.exe'
+& '.\tests\MicaTune.Storage.Tests\bin\x64\Debug\MicaTune.Storage.Tests.exe'
+& '.\tests\MicaTune.App.Config.Tests\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\MicaTune.App.Config.Tests.exe'
 ```
 
 Release 测试使用对应的 `Release` 输出目录。
@@ -2073,30 +2073,30 @@ Release 测试使用对应的 `Release` 输出目录。
 Debug：
 
 ```text
-src\MPlayer.App\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\
+src\MicaTune.App\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\
 ```
 
 Release：
 
 ```text
-src\MPlayer.App\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\
+src\MicaTune.App\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\
 ```
 
 可执行文件：
 
 ```text
-MPlayer.exe
+MicaTune.exe
 ```
 
 ### 16.4 发布目录特点
 
 - 普通 Debug/Release 输出因为 `WindowsAppSDKSelfContained=true`，目录文件较多，但仍依赖本机 .NET 11 Runtime。
 - 包含大量 Windows App SDK/WinUI/DirectML/本地化资源。
-- 包含 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll`；二者静态链接 C/C++ 运行库，不需要额外安装 VC++ Runtime。
+- 包含 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`；二者静态链接 C/C++ 运行库，不需要额外安装 VC++ Runtime。
 - 可能包含传递依赖 `WebView2Loader.dll`，但应用不使用 WebView。
 - 不包含音乐文件。
-- 不包含运行时生成的 `MPlayerData`、`cache` 或 `userdata`；封面缓存位于应用数据目录，不会打入发布目录。
-- 自包含便携发布会额外包含 .NET 11 Runtime，并移除 PDB、`MPlayerData` 等非分发文件。
+- 不包含运行时生成的 `MicaTuneData`、`cache` 或 `userdata`；封面缓存位于应用数据目录，不会打入发布目录。
+- 自包含便携发布会额外包含 .NET 11 Runtime，并移除 PDB、`MicaTuneData` 等非分发文件。
 
 ### 16.5 解决方案配置
 
@@ -2129,18 +2129,18 @@ DebugSymbols=false
 
 ```text
 artifacts/
-├─ publish/MPlayer-<Version>-win-x64/
-├─ MPlayer-<Version>-win-x64-portable.zip
-└─ MPlayer-<Version>-win-x64-portable.zip.sha256
+├─ publish/MicaTune-<Version>-win-x64/
+├─ MicaTune-<Version>-win-x64-portable.zip
+└─ MicaTune-<Version>-win-x64-portable.zip.sha256
 ```
 
 脚本会：
 
-1. 读取 `MPlayer.App.csproj` 中的 `Version` 并用于目录和 ZIP 命名。
+1. 读取 `MicaTune.App.csproj` 中的 `Version` 并用于目录和 ZIP 命名。
 2. 执行 .NET 与 Windows App SDK 双重自包含发布，并通过 csproj 的 `CopyWinUIResourcesToPublish` 目标补齐发布流程遗漏的项目 XBF/PRI 资源；XBF 按相对目录复制，当前覆盖根目录、`Controls/`、`Resources/` 和 `Views/`。
-3. 删除所有 `.pdb` 和可能出现的 `MPlayerData/`。
+3. 删除所有 `.pdb` 和可能出现的 `MicaTuneData/`。
 4. 复制 `README.md` 到发布目录，并保留 `LICENSE`、`NOTICE`、`THIRD-PARTY-NOTICES/`。
-5. 校验 `MPlayer.exe`、`MPlayer.dll`、`MPlayer.Engine.dll`、`MPlayer.Config.Native.dll`、`MPlayer.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MPlayer.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
+5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
 `artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.10` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
@@ -2167,7 +2167,7 @@ artifacts/
 - 主题色条目与色板模型：`Models/AccentColorOption.cs`、`Models/AccentColorPalette.cs`
 - 页面级转场：`MainWindow.xaml.cs`；许可内容转场：`Views/LicensesPage.xaml.cs`；规则见 7.13 页面与许可内容转场
 - 水印样式与排布：`Controls/WatermarkOverlay.xaml(.cs)`；不要在 `MainWindow` 内复制水印常量或样式
-- 水印构建开关：`MPlayer.App.csproj` 的 `Version` 预发布检测、`EnableWatermark` 显式覆盖、`WATERMARK_ENABLED` 及 `Page`/`Compile Remove` 规则
+- 水印构建开关：`MicaTune.App.csproj` 的 `Version` 预发布检测、`EnableWatermark` 显式覆盖、`WATERMARK_ENABLED` 及 `Page`/`Compile Remove` 规则
 - 状态与业务：`PlayerViewModel.cs`
 
 修改 XAML 控件后，确认：
@@ -2182,8 +2182,8 @@ artifacts/
 
 重点文件：
 
-- `src/MPlayer.Engine/PlaybackEngine.cs`：队列、随机/循环、切歌、加载竞态和播放状态机。
-- `src/MPlayer.Engine/IPlaybackBackend.cs`：平台无关后端契约与状态枚举。
+- `src/MicaTune.Engine/PlaybackEngine.cs`：队列、随机/循环、切歌、加载竞态和播放状态机。
+- `src/MicaTune.Engine/IPlaybackBackend.cs`：平台无关后端契约与状态枚举。
 - `Services/PlaybackService.cs`：Windows `MediaPlayer`/SMTC 适配与 UI 线程事件派发。
 - `ViewModels/PlayerViewModel.cs`：触发播放操作、转发引擎事件、协调持久化与封面。
 - `Controls/PlayerBar.xaml(.cs)`：播放/切歌/随机/循环/静音/定位/音量控件与事件。
@@ -2216,7 +2216,7 @@ artifacts/
 - `LibraryState.cs`
 - `LibraryRoot.cs`
 - `TrackEntry.cs`
-- `src/MPlayer.Engine/TrackData.cs`
+- `src/MicaTune.Engine/TrackData.cs`
 - `AppPlaybackState.cs`
 - `AppPreferences.cs`
 - `ConfigDocument.cs` / `ConfigCommand.cs` / `ConfigArgument.cs` / `ConfigDiagnostic.cs`
@@ -2242,7 +2242,7 @@ artifacts/
 正常机器：
 
 ```text
-%LocalAppData%\MPlayer\
+%LocalAppData%\MicaTune\
 ├─ cache\
 └─ userdata\
 ```
@@ -2250,16 +2250,16 @@ artifacts/
 在受限会话或开发验证中，如果首选目录不可写，应用可能使用：
 
 ```text
-{可执行文件目录}\MPlayerData\
+{可执行文件目录}\MicaTuneData\
 ├─ cache\
 └─ userdata\
 ```
 
-因此调试时先确认日志实际写到 `cache\mplayer.log` 的哪个数据根目录。
+因此调试时先确认日志实际写到 `cache\micatune.log` 的哪个数据根目录。
 
 ### 17.6 UI Automation 冒烟测试
 
-项目已有四套命令行自动化测试（三套 C++20 原生测试和 `MPlayer.App.Config.Tests`），真实窗口和控件层仍通过 UI Automation 验证；WinUI 控件暴露了 AutomationId。
+项目已有四套命令行自动化测试（三套 C++20 原生测试和 `MicaTune.App.Config.Tests`），真实窗口和控件层仍通过 UI Automation 验证；WinUI 控件暴露了 AutomationId。
 
 典型定位方式：
 
@@ -2301,7 +2301,7 @@ artifacts/
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 
-$process = Get-Process MPlayer
+$process = Get-Process MicaTune
 $root = [System.Windows.Automation.AutomationElement]::FromHandle(
     $process.MainWindowHandle)
 
@@ -2328,20 +2328,20 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### 17.8 临时测试数据
 
-可以在 Debug 输出目录下的 `MPlayerData` 写入测试数据：
+可以在 Debug 输出目录下的 `MicaTuneData` 写入测试数据：
 
 - 当前布局：`userdata\playlists\library.cfg`、`userdata\config\autoexec.cfg`、`cache\playback-states.cfg`、`cache\covers\<TrackID>`。
 - 可在 CFG 缺失时放置旧结构化 `library.json`、`autoexec.json`、`playback-states.json`，验证应用忽略这些文件、保持其内容不变并生成当前版本默认 CFG。
 - 可放置旧 `library.cfg v1`，验证映射器按不支持版本回退空库且加载阶段不覆盖原文件。
-- 验证旧版根目录 `library.json`、`playback-state.json`、`mplayer.log` 不会被读取或迁移。
+- 验证旧版根目录 `library.json`、`playback-state.json`、`micatune.log` 不会被读取或迁移。
 
-测试完后应删除 `MPlayerData`，避免影响下一次验证。Release 输出目录和便携包在交付前应保持无 `MPlayerData`、`cache` 或 `userdata`。
+测试完后应删除 `MicaTuneData`，避免影响下一次验证。Release 输出目录和便携包在交付前应保持无 `MicaTuneData`、`cache` 或 `userdata`。
 
 ---
 
 ## 18. 测试与验证记录
 
-当前没有 xUnit/NUnit/Playwright 等测试框架工程；已有三套 C++20 原生测试和一套 `MPlayer.App.Config.Tests` 托管配置测试可执行程序。以下为实际执行过的构建、原生/托管契约测试、窗口和 UI Automation 冒烟验证。
+当前没有 xUnit/NUnit/Playwright 等测试框架工程；已有三套 C++20 原生测试和一套 `MicaTune.App.Config.Tests` 托管配置测试可执行程序。以下为实际执行过的构建、原生/托管契约测试、窗口和 UI Automation 冒烟验证。
 
 ### 18.1 构建
 
@@ -2352,7 +2352,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 版本条件验证：当前 `0.1.0-alpha.10` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-alpha.10` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MPlayer.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-alpha.10` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2436,7 +2436,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - “设置 → 关于”入口能打开关于页，顶部返回按钮可回到设置。
 - 关于页显示 `版本 0.1.0-alpha.9 · 早期开发阶段` 与 `Copyright 2026 MRG0721`。
 - “开放源代码许可”页显示 17 个文档。
-- MPlayer 许可文档以 `Copyright 2026 MRG0721` 和 Apache-2.0 开头。
+- MicaTune 许可文档以 `Copyright 2026 MRG0721` 和 Apache-2.0 开头。
 - 选择 Windows App SDK 第三方声明时，334,621 字符的文本可从内嵌资源加载。
 - 加载大文本期间进程保持响应。
 - 许可列表项使用可读的 `Title · Subtitle` 自动化名称。
@@ -2453,26 +2453,26 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - 本次使用 `dotnet publish`（Release、win-x64、`SelfContained=true`）重新生成 `0.1.0-alpha.3` 自包含发布目录并压缩为便携 ZIP；`scripts/Package-Portable.ps1` 继续用于后续自动化打包。
 - 发布目录共 548 个文件、约 243.00 MB（254,803,956 字节）；压缩后 ZIP 约 93.81 MB（98,366,938 字节）。
-- ZIP 内含单一顶层目录 `MPlayer-0.1.0-alpha.3-win-x64/`，无 PDB、无 `MPlayerData`、无 `cache` 或 `userdata`。
+- ZIP 内含单一顶层目录 `MicaTune-0.1.0-alpha.3-win-x64/`，无 PDB、无 `MicaTuneData`、无 `cache` 或 `userdata`。
 - 已确认包含 `coreclr.dll`、`hostfxr.dll`、`hostpolicy.dll` 与 `.NET 11.0.1` 的 `includedFrameworks`。
-- 已确认包含 `App.xbf`、`MainWindow.xbf`、`Controls/WatermarkOverlay.xbf` 和 `MPlayer.pri`；缺少这些 WinUI 资源会导致启动时在 `Microsoft.UI.Xaml.dll` 崩溃。
+- 已确认包含 `App.xbf`、`MainWindow.xbf`、`Controls/WatermarkOverlay.xbf` 和 `MicaTune.pri`；缺少这些 WinUI 资源会导致启动时在 `Microsoft.UI.Xaml.dll` 崩溃。
 - 已确认包含 `README.md`、`LICENSE`、`NOTICE`，以及 14 份 LF 规范化的第三方许可/声明文本、第三方说明目录的 README 和校验清单；程序集包含 16 个嵌入许可资源。
 - 仓库 48 个项目文本文件与包内 19 个自编许可/说明文本均为 UTF-8（无 BOM）+ LF；ZIP 内 `THIRD-PARTY-NOTICES` 的 14 份文件与包内 `SHA256SUMS.txt` 全部匹配。
 - 当前 alpha 发布包包含水印符号；稳定版本会按版本规则自动排除。
-- 将 ZIP 解压到临时目录后，`MPlayer.exe` 从解压目录成功创建真实 `MPlayer` 窗口、保持响应，关于页显示 `版本 0.1.0-alpha.3 · 早期开发阶段`，并在解压目录回退创建完整 `MPlayerData/cache` 与 `MPlayerData/userdata` 结构。
+- 将 ZIP 解压到临时目录后，`MicaTune.exe` 从解压目录成功创建真实 `MicaTune` 窗口、保持响应，关于页显示 `版本 0.1.0-alpha.3 · 早期开发阶段`，并在解压目录回退创建完整 `MicaTuneData/cache` 与 `MicaTuneData/userdata` 结构。
 - ZIP 旁生成 LF 换行的 `.sha256` 校验文件；本次 ZIP 的 SHA-256 为 `86570494950acb3d9c024375a60b19ab959c68ff6cc3eeecbf82a206e309795d`，与生成文件一致。
-- `0.1.0-alpha.2` 便携 ZIP 与校验文件仍保留在 `artifacts/` 供历史版本使用。
+- `0.1.0-alpha.2` 便携 ZIP 与校验文件当时保留在 `artifacts/` 供历史版本使用；当前工作区已清理生成产物，可按需要重新运行打包脚本生成。
 
 ### 18.12 GUI 转场动画
 
 - 本机 Windows 设置基准采集（屏幕 DPI 120，即 125%）：纵向转场从终态下方约 `175px / 140 DIP` 起滑，约 350ms；横向转场偏移约 `200px / 160 DIP`，约 400ms；位移曲线均符合 `ExponentialEase/EaseOut`、`Exponent≈10`，衰减时间常数分别约 34ms 与 40ms。
-- Windows 设置的进入页面在首次可见时已保持全不透明；淡出的是旧页。观测到的 150–330ms 起始等待随页面构建量变化，属于页面准备耗时，不作为 MPlayer 的固定延迟。
-- MPlayer 纵向实测：正在播放标题从起始偏移按约 33ms 时间常数快速减速，`dy` 依次收敛到 0，可见位移约在 230ms 内结束，完整 Storyboard 时长 350ms，方向向上。
-- MPlayer 横向实测：进入许可页首次采样保持 `dx=200px / 160 DIP` 起始偏移，随后 `X` 单调减小归位；返回关于页时 `X` 从负偏移单调增大归位，衰减时间常数约 40ms。
+- Windows 设置的进入页面在首次可见时已保持全不透明；淡出的是旧页。观测到的 150–330ms 起始等待随页面构建量变化，属于页面准备耗时，不作为 MicaTune 的固定延迟。
+- MicaTune 纵向实测：正在播放标题从起始偏移按约 33ms 时间常数快速减速，`dy` 依次收敛到 0，可见位移约在 230ms 内结束，完整 Storyboard 时长 350ms，方向向上。
+- MicaTune 横向实测：进入许可页首次采样保持 `dx=200px / 160 DIP` 起始偏移，随后 `X` 单调减小归位；返回关于页时 `X` 从负偏移单调增大归位，衰减时间常数约 40ms。
 - 许可列表切换沿用纵向 350ms 指数减速参数，仅右侧 `LicenseDocumentContent` 以 `Y +20 → 0` 上滑，容器与常驻列表不动。
 - 已验证页面切出后从 `PageHost.Children` 移除、仅挂载当前页面；音乐库、正在播放、设置、外观、关于与许可页反复往返及转场中断恢复均正常。
 - 第二次重复进入页面不再出现终态闪现；切出页面会显式停止 Storyboard 并移除可视化树，避免 `HoldEnd` 残留。
-- 已抓取 Windows 设置与 MPlayer 的转场中间帧和结束帧，裁切范围内无标题栏或播放栏串层；Debug/Release x64 均构建通过。
+- 已抓取 Windows 设置与 MicaTune 的转场中间帧和结束帧，裁切范围内无标题栏或播放栏串层；Debug/Release x64 均构建通过。
 
 ### 18.13 设置与外观页
 
@@ -2488,9 +2488,9 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 18.14 应用数据与封面缓存（0.1.0-alpha.3）
 
 - Debug x64、Release x64 构建均通过；`0.1.0-alpha.3` 继续满足预发布水印条件。
-- 旧数据不存在的首次启动：在数据根目录下自动创建 `cache/`、`cache/covers/`、`userdata/`、`userdata/config/`、`userdata/playlists/`，以及空的 `cache/mplayer.log`、`cache/playback-states.json`、`userdata/config/autoexec.json` 和 `userdata/playlists/library.json`。
+- 旧数据不存在的首次启动：在数据根目录下自动创建 `cache/`、`cache/covers/`、`userdata/`、`userdata/config/`、`userdata/playlists/`，以及空的 `cache/micatune.log`、`cache/playback-states.json`、`userdata/config/autoexec.json` 和 `userdata/playlists/library.json`。
 - 删除整个 `cache/` 与 `userdata/` 后重启，全部目录、空日志和默认 JSON 静默重建。
-- 旧布局迁移测试：在根目录准备 `library.json`、`playback-state.json`、`mplayer.log` 和一个 1 秒测试 WAV；启动后根目录仅剩 `cache` 与 `userdata`，音乐库恢复并显示曲目，旧日志内容并入 `cache/mplayer.log`，偏好字段写入 `autoexec.json`。原 `positionSeconds=2.5` 因超过测试 WAV 时长，按既有规则回退到 `0.95` 秒。
+- 旧布局迁移测试：在根目录准备 `library.json`、`playback-state.json`、`micatune.log` 和一个 1 秒测试 WAV；启动后根目录仅剩 `cache` 与 `userdata`，音乐库恢复并显示曲目，旧日志内容并入 `cache/micatune.log`，偏好字段写入 `autoexec.json`。原 `positionSeconds=2.5` 因超过测试 WAV 时长，按既有规则回退到 `0.95` 秒。
 - 偏好读取与界面应用：UI Automation 确认 `autoexec.json` 中的 `volume=0.35`、`themeMode=Dark`、`accentColorHex=#0078D4`、`shuffle=true` 恢复为 `35%`、`深色`、`当前：蓝色` 与随机开启；点击随机后仅 `autoexec.json` 的 `shuffle` 变为 `false`，`playback-states.json` 仍只含 `currentTrackId` 与 `positionSeconds` 两个字段。
 - 音量滚轮步长接口：`autoexec.json` 中 `volumeWheelStepPercent=5` 启动并正常关闭后保持 `5`；缺少该字段的旧偏好写回默认 `2`；`150` 与 `-5` 分别归一化为 `100` 与 `0`。
 - 封面缓存：使用带内嵌封面的真实 FLAC 通过导入/选择流程首次读取，生成 `cache/covers/1122334455667788`（589,878 字节，文件头为 BMP 原始缩略图数据），日志记录 `Loaded cover`；关闭后再次启动，日志记录 `Loaded cached cover`，确认命中本地缓存。无封面 WAV 未生成缓存文件。
@@ -2508,8 +2508,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `AppDataMigration.cs` 与 `App.OnLaunched` 中的迁移调用已删除；运行时只读写 `cache/` 与 `userdata/`。
 - Debug x64、Release x64 构建通过；`0.1.0-alpha.4` 继续满足预发布水印条件。
 - UI Automation 确认关于页显示 `版本 0.1.0-alpha.4 · 早期开发阶段`。
-- 旧版兼容移除测试：在数据根目录准备旧版 `library.json`、`playback-state.json`、`mplayer.log` 后启动应用；三个旧文件内容哈希保持不变，未被读取、改写或删除。
-- 同一测试中，新结构自动创建并写入默认空库、默认播放状态和默认偏好（含 `volumeWheelStepPercent: 2`）；`cache/mplayer.log` 为空文件，证明旧日志未被迁移。
+- 旧版兼容移除测试：在数据根目录准备旧版 `library.json`、`playback-state.json`、`micatune.log` 后启动应用；三个旧文件内容哈希保持不变，未被读取、改写或删除。
+- 同一测试中，新结构自动创建并写入默认空库、默认播放状态和默认偏好（含 `volumeWheelStepPercent: 2`）；`cache/micatune.log` 为空文件，证明旧日志未被迁移。
 
 ### 18.17 代码风格与模型文件拆分（0.1.0-alpha.4）
 
@@ -2529,8 +2529,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 共享 `IconButtonStyle` 移入 `Resources/ControlStyles.xaml`，由 `App.xaml` 合并，主窗口和独立页面共用。
 - `CopyWinUIResourcesToPublish` 改为按相对目录复制所有项目生成的 XBF，并在稳定版显式排除水印 XBF；`Package-Portable.ps1` 同步校验 `Resources\ControlStyles.xbf`、`Views\AboutPage.xbf` 和 `Views\LicensesPage.xbf`。
 - Debug x64、Release x64 构建通过。
-- 预发布发布验证：输出包含根目录、`Controls/`、`Resources/`、`Views/` XBF 以及 `MPlayer.pri`；稳定版 `Version=0.1.0` 发布验证包含页面/资源 XBF 且不包含 `Controls\WatermarkOverlay.xbf`。
-- UI Automation 验证：设置 → 关于页正常显示版本信息与 GitHub 入口；打开许可页后 17 个许可条目可见，首项显示 `MPlayer · Apache License 2.0` 并加载完整文本，选择第二项更新为 `MPlayer · NOTICE`；关于页在许可页激活时已从可视化树卸载，返回关于和设置均正常。
+- 预发布发布验证：输出包含根目录、`Controls/`、`Resources/`、`Views/` XBF 以及 `MicaTune.pri`；稳定版 `Version=0.1.0` 发布验证包含页面/资源 XBF 且不包含 `Controls\WatermarkOverlay.xbf`。
+- UI Automation 验证：设置 → 关于页正常显示版本信息与 GitHub 入口；打开许可页后 17 个许可条目可见，首项显示 `MicaTune · Apache License 2.0` 并加载完整文本，选择第二项更新为 `MicaTune · NOTICE`；关于页在许可页激活时已从可视化树卸载，返回关于和设置均正常。
 
 ### 18.19 拆分 SettingsPage 与 AppearancePage（0.1.0-alpha.6）
 
@@ -2570,24 +2570,24 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### 18.22 独立播放引擎与后端抽象（0.1.0-alpha.9）
 
-- 新增纯 C# `MPlayer.Engine.csproj`（`net11.0`，x64），不引用 WinUI、WinRT 或 App 服务。
+- 新增纯 C# `MicaTune.Engine.csproj`（`net11.0`，x64），不引用 WinUI、WinRT 或 App 服务。
 - 引擎项目包含 `PlaybackEngine`、`IPlaybackBackend`、`PlaybackBackendState`、`PlaybackSelectionResult`、`RepeatMode` 和 `TrackData`。
 - 将队列、当前曲目、随机历史、循环模式、异步加载版本、待定位/待自动播放、媒体结束处理、播放状态与进度逻辑迁入 `PlaybackEngine`。
 - `PlayerViewModel` 仍在 App 层负责音乐库、封面、主题/透明/强调色、偏好与双文件持久化，通过引擎事件更新 UI。
 - `PlaybackService` 改为实现 `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配器，并通过 `DispatcherQueue` 将平台事件派发回 UI 线程。
-- `MPlayer.sln` 加入 Engine 项目，`MPlayer.App.csproj` 增加项目引用；打包脚本校验 `MPlayer.Engine.dll`。
+- `MicaTune.sln` 加入 Engine 项目，`MicaTune.App.csproj` 增加项目引用；打包脚本校验 `MicaTune.Engine.dll`。
 - 项目版本推进为 `0.1.0-alpha.9`，编译 `ProductVersion`、关于页、README、HANDBOOK 和 Engine 项目版本同步更新。
-- Debug x64、Release x64 构建通过；预发布/稳定版临时发布验证均包含 `MPlayer.Engine.dll`，稳定版不包含水印 XBF。
+- Debug x64、Release x64 构建通过；预发布/稳定版临时发布验证均包含 `MicaTune.Engine.dll`，稳定版不包含水印 XBF。
 - 使用双曲目 2 秒 WAV 轨迹采样确认循环切歌顺序为 `Alpha → Beta → Alpha → Beta`，日志中的媒体打开/结束顺序一致；4 秒 WAV 验证暂停后时间和 `positionSeconds` 保持一致。
 - UI Automation 验证切歌、自动续播、进度、音量、随机、单曲循环、静音、配置持久化、页面卸载与关于页 `版本 0.1.0-alpha.9 · 早期开发阶段`。
 
 ### 18.23 C++20 配置与事务存储基础
 
-- 新增 `MPlayer.Config.Core` C++20 module（静态库），实现共享类型、UTF-8 校验、Lexer、Parser 和规范 Serializer；Parser/Serializer 保持纯内存、无文件系统和无业务语义。
-- 新增 `MPlayer.Config.Native` 薄 DLL，通过稳定 C ABI 暴露解析结果句柄、命令/参数/诊断访问、文档构造和序列化结果。
-- 新增 `MPlayer.Storage.Native` DLL，实现 UTF-8 路径转换、完整字节快照读取、同目录排他临时文件、完整写入、`FlushFileBuffers`、`ReplaceFileW`/`MoveFileExW` 原子提交与失败清理；原生模块使用静态 C/C++ 运行库，不要求另装 VC++ Runtime。
-- `MPlayer.sln` 已纳入三个原生项目和 `tests/` 下的自动化测试程序；Debug x64 与 Release x64 解决方案均构建通过。
-- 当前原生测试结果：`MPlayer.Config.Tests` 151 项、`MPlayer.Config.Native.Tests` 65 项、`MPlayer.Storage.Tests` 39 项，Debug/Release 均全部通过。
+- 新增 `MicaTune.Config.Core` C++20 module（静态库），实现共享类型、UTF-8 校验、Lexer、Parser 和规范 Serializer；Parser/Serializer 保持纯内存、无文件系统和无业务语义。
+- 新增 `MicaTune.Config.Native` 薄 DLL，通过稳定 C ABI 暴露解析结果句柄、命令/参数/诊断访问、文档构造和序列化结果。
+- 新增 `MicaTune.Storage.Native` DLL，实现 UTF-8 路径转换、完整字节快照读取、同目录排他临时文件、完整写入、`FlushFileBuffers`、`ReplaceFileW`/`MoveFileExW` 原子提交与失败清理；原生模块使用静态 C/C++ 运行库，不要求另装 VC++ Runtime。
+- `MicaTune.sln` 已纳入三个原生项目和 `tests/` 下的自动化测试程序；Debug x64 与 Release x64 解决方案均构建通过。
+- 当前原生测试结果：`MicaTune.Config.Tests` 151 项、`MicaTune.Config.Native.Tests` 65 项、`MicaTune.Storage.Tests` 39 项，Debug/Release 均全部通过。
 - 覆盖命令/参数/引号/注释/空值与 Unicode 列定位、版本头诊断、规范写出与往返一致、C ABI 访问与错误码、UTF-8 路径、覆盖写、空文件、缺失目录、目录目标，以及目标被无共享句柄锁定时替换失败且旧文件保持、临时文件被清理。
 - 本阶段先建立并验证原生基础；C# 映射、服务切换、旧 JSON 迁移和 App 原生 DLL 输出接入见 18.24。
 
@@ -2595,27 +2595,28 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 > 以下记录为 alpha.10 初始落地形态；旧 JSON 自动迁移已在 18.26 中按 alpha 无兼容规则移除。
 
-- 新增 `MPlayer.App` 中性 CFG 模型、`ConfigNativeClient`/`StorageNativeClient`、`ConfigFileTransaction` 与三个领域映射器。
+- 新增 `MicaTune.App` 中性 CFG 模型、`ConfigNativeClient`/`StorageNativeClient`、`ConfigFileTransaction` 与三个领域映射器。
 - `AppPreferencesConfigMapper`、`PlaybackStateConfigMapper`、`LibraryConfigMapper` 负责命令表映射、默认值、有限数/枚举/参数数量校验和领域模型转换；领域模型仍是权威运行时数据。
 - `PreferencesService`、`PlaybackStateService`、`LibraryService` 已切换为 `autoexec.cfg`、`playback-states.cfg`、`library.cfg`：CFG 优先；CFG 缺失但旧结构化 JSON 存在时读取旧 JSON 并事务生成 CFG；旧 JSON 保留但此后被忽略。
 - 损坏或不支持版本的 CFG 记录错误并回退默认状态，不覆盖原文件；旧 JSON 损坏时不生成覆盖用 CFG。
-- `MPlayer.App.csproj` 增加原生项目构建依赖、两个 C ABI DLL 的输出与发布复制，并启用 `AllowUnsafeBlocks` 供固定缓冲区 C ABI 结构使用；便携打包脚本已把两个 DLL 加入必需项。
-- 新增托管测试 `MPlayer.App.Config.Tests`，使用隔离临时目录验证默认 CFG、偏好/播放状态/曲库 JSON 迁移、CFG 优先级、旧 JSON 保留、损坏 CFG 不覆盖和映射校验；当前 46 项通过。
-- Debug x64 与 Release x64 完整解决方案构建通过，四套自动化测试在两种配置下全部通过；App Debug/Release 输出目录均包含 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll`。
+- `MicaTune.App.csproj` 增加原生项目构建依赖、两个 C ABI DLL 的输出与发布复制，并启用 `AllowUnsafeBlocks` 供固定缓冲区 C ABI 结构使用；便携打包脚本已把两个 DLL 加入必需项。
+- 新增托管测试 `MicaTune.App.Config.Tests`，使用隔离临时目录验证默认 CFG、偏好/播放状态/曲库 JSON 迁移、CFG 优先级、旧 JSON 保留、损坏 CFG 不覆盖和映射校验；当前 46 项通过。
+- Debug x64 与 Release x64 完整解决方案构建通过，四套自动化测试在两种配置下全部通过；App Debug/Release 输出目录均包含 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`。
 
 ### 18.25 真实迁移、UI Automation 与便携包验证
 
 > 本节真实 JSON 迁移与 alpha.9 便携包属于历史验证记录，不代表当前兼容策略或 alpha.10 便携包状态。
+> 更名前生成的本地历史归档文件曾保留原始文件名与哈希；当前工作区已清理 `artifacts/`，这些历史归档不再位于本地。本手册按当前产品名统一记录。
 
-- 在备份真实 `%LocalAppData%\MPlayer` 数据后，用 Release 构建启动真实 `MPlayer` 窗口完成自动迁移；原数据为 1 个 Root、66 首曲目、当前曲目 `78dd215a58536f74` 和约 4.56 秒位置。
+- 在备份真实 `%LocalAppData%\MicaTune` 数据后，用 Release 构建启动真实 `MicaTune` 窗口完成自动迁移；原数据为 1 个 Root、66 首曲目、当前曲目 `78dd215a58536f74` 和约 4.56 秒位置。
 - 启动后生成 `autoexec.cfg`、`playback-states.cfg` 和含 1 条 `root`、66 条 `track` 的 `library.cfg`；偏好值保持 `volume 0.72`、`repeat_mode All`、`theme_mode System` 等原值，播放位置保持 `4.5608524`。
 - 三个旧结构化 JSON 均保留且迁移前后 SHA-256 完全一致，证明迁移只读旧 JSON、不改写或删除。
 - UI Automation 实测：音乐库显示 `66 首歌曲 · 本地媒体库`，队列计数 66，当前标题为 `ChiliChill乐团 _ 洛天依 - 我的悲伤是水做的`，当前时间 `0:04`、总时长 `3:45`、音量 `0.72`；设置 → 关于显示 `版本 0.1.0-alpha.9 · 早期开发阶段`，窗口正常关闭退出。
-- 关闭后数据目录未残留 `.mplayer-storage-*.tmp`，CFG 无 CR、无行尾空格，三个文件均保持规范版本头。
-- `scripts/Package-Portable.ps1` 成功生成 `artifacts/MPlayer-0.1.0-alpha.9-win-x64-portable.zip`：发布目录 559 个文件、243.39 MB，ZIP 93.98 MB，SHA-256 为 `6a83f654cb28d62b539b631e8da92762744943afeff1d798ddc61a35ca2aa130`，与 `.sha256` 一致。
-- ZIP 只有一个顶层目录，包含 `MPlayer.Config.Native.dll`、`MPlayer.Storage.Native.dll`、`MPlayer.Engine.dll`、全部页面/资源 XBF、`MPlayer.pri`、README、LICENSE、NOTICE 和第三方声明；不含 PDB、`MPlayerData`、`cache` 或 `userdata`。
-- 将 ZIP 解压到独立目录后启动真实 `MPlayer` 窗口，UI Automation 得到相同的 66 首曲目、当前标题和 0.72 音量；进程模块列表确认两个原生 DLL 均从解压目录加载，窗口正常关闭退出。
-- 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。`MPlayer-0.1.0-alpha.9-win-x64-portable.zip` 是版本推进前的本地验证产物；alpha.10 便携包需在正式打包时重新生成和校验哈希。
+- 关闭后数据目录未残留 `.micatune-storage-*.tmp`，CFG 无 CR、无行尾空格，三个文件均保持规范版本头。
+- `scripts/Package-Portable.ps1` 成功生成 `artifacts/MicaTune-0.1.0-alpha.9-win-x64-portable.zip`：发布目录 559 个文件、243.39 MB，ZIP 93.98 MB，SHA-256 为 `6a83f654cb28d62b539b631e8da92762744943afeff1d798ddc61a35ca2aa130`，与 `.sha256` 一致。
+- ZIP 只有一个顶层目录，包含 `MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、`MicaTune.Engine.dll`、全部页面/资源 XBF、`MicaTune.pri`、README、LICENSE、NOTICE 和第三方声明；不含 PDB、`MicaTuneData`、`cache` 或 `userdata`。
+- 将 ZIP 解压到独立目录后启动真实 `MicaTune` 窗口，UI Automation 得到相同的 66 首曲目、当前标题和 0.72 音量；进程模块列表确认两个原生 DLL 均从解压目录加载，窗口正常关闭退出。
+- 上述真实迁移和便携包验证在最终版本号推进到 `0.1.0-alpha.10` 之前完成；版本同步后再次构建 Debug/Release 并启动 Release 窗口，关于页已确认显示 `版本 0.1.0-alpha.10 · 早期开发阶段`。该便携包属于历史验证产物，当前工作区的 `artifacts/` 已清理；后续版本需重新运行打包脚本生成并校验哈希。
 
 ### 18.26 Alpha 兼容规则重置与 `library.cfg v2`
 
@@ -2624,8 +2625,18 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Track 增加显式 `position` 字段，映射器要求文件内位置组成连续 `0..N-1`，加载后按位置排序，规范写出不依赖文件行顺序。
 - 删除曲目、清空音乐库及启动恢复清理失联曲目时重排剩余 `position`、删除对应封面缓存；封面加载按 `TrackItem` 区分，并在移除时取消在途任务，避免复用 ID 继承旧封面。
 - `PreferencesService`、`PlaybackStateService`、`LibraryService` 与 `AppPaths` 移除旧结构化 JSON 路径和反序列化代码；旧 JSON 与 `library.cfg v1` 保持原样但不参与读取或迁移。
-- `MPlayer.App.Config.Tests` 扩展为 86 项，覆盖 v2 往返、`ulong` 上界与溢出、位置连续性与重复 position、独立命名空间、最小空闲 ID 重启后复用、乱序文件/文件夹输入、写前领域校验、旧 JSON 保留但忽略、v1 回退、封面缓存删除、损坏文件不覆盖等行为。
+- `MicaTune.App.Config.Tests` 扩展为 86 项，覆盖 v2 往返、`ulong` 上界与溢出、位置连续性与重复 position、独立命名空间、最小空闲 ID 重启后复用、乱序文件/文件夹输入、写前领域校验、旧 JSON 保留但忽略、v1 回退、封面缓存删除、损坏文件不覆盖等行为。
 - Debug x64 与 Release x64 完整解决方案无警告构建通过；四套测试在两种配置下全部通过（151 / 65 / 39 / 86）。本轮未重新执行真实窗口 UI Automation，也未生成 alpha.10 便携包。
+
+### 18.27 产品统一更名为 MicaTune
+
+- 解决方案、项目与目录、C# 命名空间、C++20 模块、C ABI 前缀、DLL/EXE 文件名、资源逻辑名、XBF/PRI、测试程序和打包脚本统一更名为 `MicaTune`。
+- 应用数据目录改为 `%LocalAppData%\MicaTune`、便携回退目录 `MicaTuneData`、临时目录 `%TEMP%\MicaTune`、日志 `cache/micatune.log`；Alpha 无兼容规则下不迁移旧数据目录。
+- 关于页、标题栏、设置与外观说明、README、NOTICE、第三方说明目录和 GitHub 仓库链接同步改为 `MicaTune`。
+- 旧工程名和旧 ABI 前缀在跟踪源码、项目文件和文档中清零；C ABI 使用 `mt_config_*`、`mt_storage_*`、`MT_CONFIG_*`、`MT_STORAGE_*`。
+- `v0.1.0-alpha.11` 是更名前创建的代码隔离基线标签；当前 App、Engine、关于页和文档中的源码版本号仍为 `0.1.0-alpha.10`，尚未同步到 alpha.11。
+- 更名后的代码在目录重命名前完成 Debug x64 与 Release x64 完整构建，四套测试在两种配置下全部通过（151 / 65 / 39 / 86）。随后工作区完成目录更名并清理了 `.vs/`、所有 `bin/obj/` 与 `artifacts/`；下一轮构建需要从当前工作区重新 Restore。
+- 本轮未重新执行真实窗口 UI Automation，也未生成新的便携包。
 
 ---
 
@@ -2650,8 +2661,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 没有安装包、代码签名、自动更新。
 - 没有应用自定义 `.ico`，可执行文件仍使用默认 WinUI/系统图标外观。
 - 水印当前为固定 `testing` 文本和固定参数，尚未提供配置入口或开关。
-- “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MPlayer，不修改 Windows 系统强调色。
-- “透明效果”开关只控制 MPlayer 自身 Mica/纯色背景，不能绕过 Windows 系统“透明效果”关闭状态。
+- “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MicaTune，不修改 Windows 系统强调色。
+- “透明效果”开关只控制 MicaTune 自身 Mica/纯色背景，不能绕过 Windows 系统“透明效果”关闭状态。
 - Windows 10 上的 Mica 实际回退材质和外观页开关语义尚未正式记录；一般环境目前没有观察到运行问题，当前接受渐进增强行为，仅在出现具体 issue 时调整。
 - 音量滚轮步长已持久化到 `autoexec.cfg` 的 `volume_wheel_step_percent` 并预留 ViewModel 接口，但当前尚无设置 UI，需要手动编辑配置或等待后续设置页。
 
@@ -2686,19 +2697,19 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 19.5 代码结构边界
 
 - 所有页面、正在播放页、底部播放栏和水印已拆为独立控件；`MainWindow.xaml.cs` 仍集中承担选择器、拖放、响应式布局、主题/透明/强调色应用、页面导航和转场等窗口级编排。
-- 播放队列与状态机已位于纯 C# `MPlayer.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 仍同时协调音乐库、封面、主题和持久化，后续可继续拆分。
+- 播放队列与状态机已位于纯 C# `MicaTune.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 仍同时协调音乐库、封面、主题和持久化，后续可继续拆分。
 - ViewModel 不使用 `INotifyPropertyChanged`，UI 通过集中事件手动同步。
-- 当前有四套自动化测试：三套 C++20 原生测试和一套 `MPlayer.App.Config.Tests` 托管配置测试；UI、播放链路和真实窗口交互仍主要依赖手动验证与 UI Automation。
+- 当前有四套自动化测试：三套 C++20 原生测试和一套 `MicaTune.App.Config.Tests` 托管配置测试；UI、播放链路和真实窗口交互仍主要依赖手动验证与 UI Automation。
 - 初始焦点曾出现落在 NavigationView 折叠按钮并显示焦点框的问题；当前保留 `InitialFocusSink` 及延迟聚焦逻辑，但该方案依赖 WinUI 内部焦点时序，换控件版本后应重新验证。
 - `LibraryChanged` 和 `StateChanged` 可能在同一操作中触发多次 UI 更新；当前曲库规模下可接受。
-- 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MPlayer.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
+- 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MicaTune.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
 
 ### 19.6 发布边界
 
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 依赖本机 .NET 运行时与 WebView2Loader 等传递产物；虽然不使用 WebView，但 Windows App SDK 依赖仍存在。
-- 便携发布脚本已把 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；版本推进前的 alpha.9 临时便携包已完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证，alpha.10 便携包尚未生成。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；历史 alpha.9 临时便携包曾完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证。当前本地 `artifacts/` 已清理，alpha.10 及更名后的便携包均需重新生成并验证。
 
 ---
 
@@ -2812,7 +2823,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 结论：
 
-- MPlayer 源代码的原创部分采用 `Apache-2.0`。
+- MicaTune 源代码的原创部分采用 `Apache-2.0`。
 - Windows App SDK、WinUI、Windows ML Runtime、WebView2 等继续适用各自许可证。
 - 发布包不能整体声称“仅受 Apache-2.0 约束”。
 
@@ -2841,8 +2852,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 结论：
 
 - “选择模式”直接列出“跟随系统 / 深色 / 浅色”。
-- “透明效果”由 Windows `AdvancedEffectsEnabled` 门控，控制 MPlayer 的 Mica 与纯色背景切换。
-- “主题色”提供系统跟随和 36 个 Windows 11 预设颜色，选择后覆盖 MPlayer 进程内强调色画刷。
+- “透明效果”由 Windows `AdvancedEffectsEnabled` 门控，控制 MicaTune 的 Mica 与纯色背景切换。
+- “主题色”提供系统跟随和 36 个 Windows 11 预设颜色，选择后覆盖 MicaTune 进程内强调色画刷。
 - 右下角 `StatusInfoBar` 固定使用不透明主题背景，不使用 WinUI 默认半透明 Informational 画刷。
 
 原因：
@@ -2925,7 +2936,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 结论：
 
 - 删除 `AppDataMigration` 服务及其在 `App.OnLaunched` 中的调用。
-- 运行时只读写 `cache/` 与 `userdata/` 新结构，不读取、迁移或删除根目录残留的 `library.json`、`playback-state.json`、`mplayer.log`。
+- 运行时只读写 `cache/` 与 `userdata/` 新结构，不读取、迁移或删除根目录残留的 `library.json`、`playback-state.json`、`micatune.log`。
 - 新结构文件缺失时继续由对应服务创建默认内容。
 
 原因：
@@ -2952,11 +2963,11 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 结论：
 
-- `MPlayer.Engine.csproj` 独立承载队列、循环/随机、加载竞态和播放状态机，目标框架为 `net11.0`。
+- `MicaTune.Engine.csproj` 独立承载队列、循环/随机、加载竞态和播放状态机，目标框架为 `net11.0`。
 - App 通过 `IPlaybackBackend` 接入 Windows 后端；`PlaybackService` 是当前 `MediaPlayer`/SMTC 适配器。
 - `PlaybackEngine` 不引用 WinUI、WinRT、App 服务、持久化或窗口类型。
 - `PlayerViewModel` 保留音乐库、封面、主题/偏好和持久化协调，并订阅引擎事件更新 UI。
-- 后续版本已确认将 `MPlayer.Engine` 以 C++20 重写；当前纯 C# 实现是 `0.1.0` 阶段的可运行实现和边界验证载体，不是最终跨语言实现。
+- 后续版本已确认将 `MicaTune.Engine` 以 C++20 重写；当前纯 C# 实现是 `0.1.0` 阶段的可运行实现和边界验证载体，不是最终跨语言实现。
 - 0.x 高优先级路线要求最终完成全 C++20 收口，WinUI 3 最终也迁移到 C++/WinRT；具体收口版本由工程进度和验收条件决定，不预先绑定 `0.15.0` 等固定版本号。
 - 在真正切换实现前，应先建立平台无关行为测试和清晰职责边界；不承诺把当前 C# 内部类型或调用形状原样保留为最终 ABI。
 
@@ -2982,7 +2993,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 第一版不支持 `exec`、`alias`、变量、表达式、条件、循环、include 或其他脚本能力；也不允许 `play`、删除曲库等副作用命令。
 - `cfg` 不得直接执行任何系统命令、进程、脚本、URL 或动态代码；解析器、序列化器和 C# 命令映射层都不提供通用执行入口。
 - C++ 模块负责 UTF-8 词法/语法解析、引号、注释、参数切片、行列定位、规范序列化和错误码；不引用 WinUI、WinRT、`MediaPlayer` 或 App 服务。
-- C++ `MPlayer.Storage.Native` 负责实际文件读取、临时文件、刷盘和原子替换；C# 保留领域语义与事务提交：命令识别、schema 版本校验、参数数量、默认值、范围与格式校验、枚举解释、重复键策略、损坏文件回退、路径边界、候选状态构造与 UI/内存状态提交。
+- C++ `MicaTune.Storage.Native` 负责实际文件读取、临时文件、刷盘和原子替换；C# 保留领域语义与事务提交：命令识别、schema 版本校验、参数数量、默认值、范围与格式校验、枚举解释、重复键策略、损坏文件回退、路径边界、候选状态构造与 UI/内存状态提交。
 - 保持现有三个数据文件的职责与路径层级；当前活跃运行时格式为 CFG，旧结构化 JSON 不再读取、迁移或写入，若仍存在则保持原样。
 
 优先级与冻结边界：
@@ -3003,16 +3014,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 原生模块划分与实现顺序：
 
 - C++20 原生侧由三个独立职责的项目组成：
-  - `MPlayer.Config.Core`：纯 C++20 的 Lexer、Parser、Serializer、源码位置、Token/Command 与诊断类型；不依赖文件系统、Win32、WinRT 或 App 服务。
-  - `MPlayer.Config.Native`：极薄的 C ABI DLL，链接 `MPlayer.Config.Core`，向 C# 提供解析结果访问、诊断、文档构造与序列化接口。
-  - `MPlayer.Storage.Native`：Windows 平台文件读写与事务模块，只负责完整字节快照读取、临时文件、刷盘和原子替换；不理解 Command 或业务语义。
-- `MPlayer.Config.Native` 与 `MPlayer.Storage.Native` 通过稳定 C ABI 向 C# 暴露能力；未来主要后端迁移到 C++20 后，原生播放后端可直接复用 `MPlayer.Config.Core` 与 `MPlayer.Storage.Native`，WinUI 3/C# 前端保持不变。
+  - `MicaTune.Config.Core`：纯 C++20 的 Lexer、Parser、Serializer、源码位置、Token/Command 与诊断类型；不依赖文件系统、Win32、WinRT 或 App 服务。
+  - `MicaTune.Config.Native`：极薄的 C ABI DLL，链接 `MicaTune.Config.Core`，向 C# 提供解析结果访问、诊断、文档构造与序列化接口。
+  - `MicaTune.Storage.Native`：Windows 平台文件读写与事务模块，只负责完整字节快照读取、临时文件、刷盘和原子替换；不理解 Command 或业务语义。
+- `MicaTune.Config.Native` 与 `MicaTune.Storage.Native` 通过稳定 C ABI 向 C# 暴露能力；未来主要后端迁移到 C++20 后，原生播放后端可直接复用 `MicaTune.Config.Core` 与 `MicaTune.Storage.Native`，WinUI 3/C# 前端保持不变。
 - 原生基础已按以下顺序落地：
   1. 定义共享的 `SourceSpan`、`SourceLocation`、`Diagnostic`、`Token`、`Command` 和结果类型。
   2. 实现 Lexer：识别命令名、裸参数、双引号参数、注释、换行和语法错误。
   3. 实现 Parser：将每行转换为 `Command`，返回版本、命令列表与带行列位置的诊断。
   4. 实现 Serializer：将 `ConfigDocument`/`Command` 转换为规范 UTF-8 字节。
-  5. 实现 `MPlayer.Storage.Native`：完整快照读取与原子写入事务。
+  5. 实现 `MicaTune.Storage.Native`：完整快照读取与原子写入事务。
   6. 接入 C# 映射层、事务协调、运行时切换与便携包分发。
 - Lexer 与 Parser 尽量采用零拷贝切片：Token 和参数保存输入缓冲区中的字节偏移与长度，不逐层构造字符串。
 - Parser 可以收集多个语法诊断，但为事务安全，只要存在任意语法错误，整个文档即视为无效，不应用任何命令。
@@ -3036,12 +3047,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 文件读写实现规则：
 
-- `MPlayer.Storage.Native` 只暴露类似 `ReadAllBytes(path)` 与 `WriteBytesAtomic(path, bytes)` 的接口；文件读写模块不解析文本、不修改命令、不做业务校验。
+- `MicaTune.Storage.Native` 只暴露类似 `ReadAllBytes(path)` 与 `WriteBytesAtomic(path, bytes)` 的接口；文件读写模块不解析文本、不修改命令、不做业务校验。
 - 读取使用二进制模式一次性取得完整文件快照，再交给 C# 与 Parser；禁止把逐行流式读取与解析耦合。
 - 写入必须先在内存中生成完整 cfg 字节，经 Parser 往返校验后，再写入目标文件同目录的唯一临时文件；不得使用 `ios::app`，也不得把 `Serializer` 逐行写入目标文件。
 - 临时文件使用 `CREATE_NEW` 或等价排他创建方式，完整写入后循环处理短写，调用 `FlushFileBuffers` 刷盘并检查关闭结果，再使用 `ReplaceFileW` 或 `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` 等 Windows 原子替换能力提交；失败时删除临时文件并保留原文件。
 - 不得使用 `std::endl` 作为规范行结束；需要构造规范内存文本时可使用 `std::string::reserve`、`append`、`std::to_chars` 或等价的无 locale 格式化方式，并显式写入 LF。
-- 原型或实现中如使用 `std::ifstream`/`std::ofstream`，必须使用 `std::ios::binary` 和 `std::filesystem::path` 重载，并检查打开、写入、刷新和关闭状态；生产事务的原子替换与刷盘仍由 `MPlayer.Storage.Native` 的 Windows 平台层负责。
+- 原型或实现中如使用 `std::ifstream`/`std::ofstream`，必须使用 `std::ios::binary` 和 `std::filesystem::path` 重载，并检查打开、写入、刷新和关闭状态；生产事务的原子替换与刷盘仍由 `MicaTune.Storage.Native` 的 Windows 平台层负责。
 - 第一版采用单线程处理即可；但同一路径必须通过非递归锁或单槽串行队列保证同一时刻只有一个保存事务，不同文件不需要全局串行。
 - 命令名只允许 ASCII 标识符；中文和其他 Unicode 内容必须作为带双引号的参数值持久化，例如 `playlist_name "歌单示例"`。规范文件名保持 ASCII，例如 `library.cfg`、`playlists.cfg`，不依赖本地代码页解释中文路径。
 
@@ -3177,7 +3188,7 @@ track <track-id> <root-id> <position> <relative-path> <title>
 `userdata/config/autoexec.cfg`：
 
 ```cfg
-// MPlayer preferences
+// MicaTune preferences
 version 1
 repeat_mode All
 shuffle false
@@ -3249,7 +3260,7 @@ C# 映射层负责语义层问题：
 
 实现边界与迁移：
 
-- C++20 原生侧由 `MPlayer.Config.Core` 静态库、`MPlayer.Config.Native` C ABI DLL 和 `MPlayer.Storage.Native` C ABI DLL 组成；`Parser`/`Serializer` 在 `Config.Native` 内封装，`Storage.Native` 独立负责文件事务，C++ 异常不得跨越边界。
+- C++20 原生侧由 `MicaTune.Config.Core` 静态库、`MicaTune.Config.Native` C ABI DLL 和 `MicaTune.Storage.Native` C ABI DLL 组成；`Parser`/`Serializer` 在 `Config.Native` 内封装，`Storage.Native` 独立负责文件事务，C++ 异常不得跨越边界。
 - `Parser` 只提供内存输入接口，例如“字节指针 + 长度 → 只读 `ConfigDocument`”，不提供 `parse_file`、写入、执行或回调接口。
 - `Serializer` 只提供内存输入输出接口，例如“`ConfigDocument` → UTF-8 字节缓冲区”，不提供 `write_file`、执行或回调接口；结果由原生侧持有并由 C# 复制后显式释放。
 - `Storage.Native` 只提供整体字节块接口，例如 `ReadAllBytes` 与 `WriteBytesAtomic`，不解析 cfg、不理解 `Command`、不执行业务语义或系统命令。
@@ -3263,7 +3274,7 @@ C# 映射层负责语义层问题：
 
 原因：
 
-- 命令式 cfg 语法符合 MPlayer 对配置可读性和手工编辑的长期定位，同时不引入脚本执行面的复杂度与风险。
+- 命令式 cfg 语法符合 MicaTune 对配置可读性和手工编辑的长期定位，同时不引入脚本执行面的复杂度与风险。
 - 将 `Parser`/`Serializer` 与文件读写模块迁移到 C++20 可作为后续原生播放后端的工程铺垫，同时保持 WinUI 3/C# 前端与领域模型职责不变。
 - 将 `Config.Core` 严格限制为纯内存、无副作用的双向转换组件，并把文件事务拆到独立的 `Storage.Native`，可以避免转换模块演变成隐藏的执行器、文件服务或业务依赖层，降低误用和后续替换成本。
 - 领域模型保持权威，可避免 commands 列表或文件结构反向约束播放器状态、UI 与后续歌单模型。
@@ -3360,8 +3371,8 @@ C# 映射层负责语义层问题：
 
 - 添加 `scripts/Package-Portable.ps1`，生成自包含 win-x64 便携 ZIP、发布目录和 SHA-256 校验文件。
 - 为自包含发布补充 .NET Runtime 11.0.1 MIT 许可证与第三方声明，许可页扩展为 17 项，第三方原始文本扩展为 14 份。
-- 修复 unpackaged `Publish` 遗漏 `App.xbf`、`MainWindow.xbf`、`Controls\WatermarkOverlay.xbf` 和 `MPlayer.pri` 的问题；通过 `CopyWinUIResourcesToPublish` 统一补齐并在打包脚本中校验。
-- 验证 ZIP 解压后能实际创建 `MPlayer` 主窗口、保持响应，且应用事件日志无新增崩溃。
+- 修复 unpackaged `Publish` 遗漏 `App.xbf`、`MainWindow.xbf`、`Controls\WatermarkOverlay.xbf` 和 `MicaTune.pri` 的问题；通过 `CopyWinUIResourcesToPublish` 统一补齐并在打包脚本中校验。
+- 验证 ZIP 解压后能实际创建 `MicaTune` 主窗口、保持响应，且应用事件日志无新增崩溃。
 
 ### 阶段九：v0.1.0-alpha.2 界面与外观体系完善
 
@@ -3375,7 +3386,7 @@ C# 映射层负责语义层问题：
 - 手动主题色通过更新活跃主题强调色画刷实时作用于全界面，并持久化 `themeMode`、`transparencyEnabled`、`accentColorHex`。
 - `StatusInfoBar` Informational 背景改为不透明主题底色，修复右下角弹窗透出页面内容的问题。
 - 版本确立为 `0.1.0-alpha.2`，关于页与文档同步；完成 Debug/Release x64 构建、自包含便携包 SHA-256 校验及解压启动验证。
-- 仓库文本统一为 UTF-8（无 BOM）+ LF，`.gitattributes` 强制 `eol=lf`，`MPlayer.sln` 移除 BOM，打包脚本生成的 `.sha256` 固定使用 LF，并重算 14 份第三方许可校验值。
+- 仓库文本统一为 UTF-8（无 BOM）+ LF，`.gitattributes` 强制 `eol=lf`，`MicaTune.sln` 移除 BOM，打包脚本生成的 `.sha256` 固定使用 LF，并重算 14 份第三方许可校验值。
 
 ### 阶段十：v0.1.0-alpha.3 应用数据与封面缓存
 
@@ -3383,7 +3394,7 @@ C# 映射层负责语义层问题：
 
 - 版本推进为 `0.1.0-alpha.3`，继续按预发布规则启用 `testing` 水印。
 - 应用数据目录重构为 `cache/` 与 `userdata/`：日志、播放状态缓存、封面缓存位于 `cache/`；偏好配置与音乐库位于 `userdata/`。
-- 原 `playback-state.json` 拆分为 `cache/playback-states.json` 与 `userdata/config/autoexec.json`；`library.json` 移至 `userdata/playlists/`，`mplayer.log` 移至 `cache/`。
+- 原 `playback-state.json` 拆分为 `cache/playback-states.json` 与 `userdata/config/autoexec.json`；`library.json` 移至 `userdata/playlists/`，`micatune.log` 移至 `cache/`。
 - 新增首次启动目录树与默认文件创建、缺失文件/目录静默重建，以及旧版根目录文件的一次性迁移。
 - 新增 `cache/covers/<TrackID>` 封面缓存，保存系统缩略图原始字节并保留 3 路并发与原缩略图读取流程；正缓存由导入/主动选择流程写入，启动阶段只读已有缓存，重启后优先命中。
 - 修复有曲库启动时桌面图标闪烁：启动阶段只读封面缓存，不调用 Shell `GetThumbnailAsync`；Shell 回退收敛到新导入或用户主动选择曲目。
@@ -3397,8 +3408,8 @@ C# 映射层负责语义层问题：
 实现：
 
 - 版本推进为 `0.1.0-alpha.4`，继续按预发布规则启用 `testing` 水印。
-- 删除 `src/MPlayer.App/Services/AppDataMigration.cs` 及 `App.OnLaunched` 中的旧数据迁移调用。
-- 运行时只使用 `cache/` 与 `userdata/` 新布局；根目录残留的旧版 `library.json`、`playback-state.json`、`mplayer.log` 不再被读取或迁移。
+- 删除 `src/MicaTune.App/Services/AppDataMigration.cs` 及 `App.OnLaunched` 中的旧数据迁移调用。
+- 运行时只使用 `cache/` 与 `userdata/` 新布局；根目录残留的旧版 `library.json`、`playback-state.json`、`micatune.log` 不再被读取或迁移。
 - 新结构文件缺失时继续静默创建默认内容。
 - 同步更新 `README.md`、`HANDBOOK.md` 与本地文档。
 
@@ -3458,7 +3469,7 @@ C# 映射层负责语义层问题：
 实现：
 
 - 版本推进为 `0.1.0-alpha.9`，同步 App、Engine 项目版本、关于页、README 与 HANDBOOK。
-- 新建纯 C# `MPlayer.Engine` 项目和 `IPlaybackBackend` 抽象，迁入 `TrackData`、`RepeatMode`、队列与播放状态机。
+- 新建纯 C# `MicaTune.Engine` 项目和 `IPlaybackBackend` 抽象，迁入 `TrackData`、`RepeatMode`、队列与播放状态机。
 - `PlaybackService` 重构为 Windows 后端适配器，保留 `MediaPlayer`、SMTC 与日志，并将事件派发回 UI 线程。
 - `PlayerViewModel` 的播放控制、队列、随机、循环、定位与播放进度改为委托 `PlaybackEngine`；保留音乐库、封面、外观和持久化。
 - 完成 Debug/Release 构建、预发布/稳定版发布目录检查、自动续播轨迹和暂停持久化 UI Automation 验证。
@@ -3469,12 +3480,21 @@ C# 映射层负责语义层问题：
 
 实现：
 
-- 新增 C++20 `MPlayer.Config.Core`、C ABI `MPlayer.Config.Native` 与事务 I/O `MPlayer.Storage.Native`，实现命令式 CFG v1 的纯内存 Lexer/Parser/Serializer、解析诊断、完整字节快照读取、临时文件刷盘和原子替换。
+- 新增 C++20 `MicaTune.Config.Core`、C ABI `MicaTune.Config.Native` 与事务 I/O `MicaTune.Storage.Native`，实现命令式 CFG v1 的纯内存 Lexer/Parser/Serializer、解析诊断、完整字节快照读取、临时文件刷盘和原子替换。
 - 新增 C# 中性 CFG 模型、P/Invoke 封装、事务门面与偏好/播放状态/曲库映射器；三个持久化服务切换到 `autoexec.cfg`、`playback-states.cfg` 与 `library.cfg`。
 - 旧结构化 JSON 改为 CFG 缺失时的只读一次性迁移来源，正常运行时不再写 JSON；损坏或不支持版本的 CFG 保持原文件并回退默认状态。
 - 将两个原生 DLL 纳入 App 构建、Debug/Release 输出和便携发布校验；新增三套 C++ 测试与一套托管配置测试。
 - 完成真实 66 首曲库迁移、UI Automation、便携 ZIP 解压启动与原生 DLL 模块加载验证，并冻结 D-022 CFG v1 持久化契约。
 - 版本推进为 `0.1.0-alpha.10`，同步 App/Engine 项目、关于页、README 与 HANDBOOK；保持 `TargetPlatformMinVersion=10.0.19041.0`，预发布水印继续自动启用。
+
+### 阶段十九：产品统一更名为 MicaTune
+
+实现：
+
+- 将应用、解决方案、原生模块、测试、打包脚本、应用数据路径和用户可见名称统一为 `MicaTune`。
+- 将 C# 命名空间、C++20 module 与命名空间、C ABI 函数和类型前缀同步迁移到 `MicaTune` / `mt_*`。
+- 保留 Alpha 无兼容规则：不读取或迁移旧产品名下的数据目录；旧历史归档文件不修改。
+- 完成 Debug/Release 全量构建与四套测试验证。
 
 ---
 
@@ -3544,13 +3564,13 @@ userdata\config\autoexec.cfg
 userdata\playlists\library.cfg
 ```
 
-旧结构化 JSON 和 `library.cfg v1` 不会影响重置结果；它们可以一并删除，也可以保留但不读取。需要彻底重置时可直接删除整个应用数据根目录（含 `cache` 与 `userdata`）。如果处于受限环境，数据目录可能在可执行文件旁的 `MPlayerData`，而不是 `%LocalAppData%\MPlayer`。
+旧结构化 JSON 和 `library.cfg v1` 不会影响重置结果；它们可以一并删除，也可以保留但不读取。需要彻底重置时可直接删除整个应用数据根目录（含 `cache` 与 `userdata`）。如果处于受限环境，数据目录可能在可执行文件旁的 `MicaTuneData`，而不是 `%LocalAppData%\MicaTune`。
 
 不要删除或移动源音乐文件来达到“重置应用”的目的。
 
 ### Q12：为什么在工具会话里有时数据写到了程序目录？
 
-`AppPaths` 会先探测 `%LocalAppData%\MPlayer` 是否可写。受限会话或只读安装目录下，它会回退到可执行文件旁 `MPlayerData`，再回退到临时目录；选定的数据根目录下再创建 `cache` 与 `userdata` 子目录树。
+`AppPaths` 会先探测 `%LocalAppData%\MicaTune` 是否可写。受限会话或只读安装目录下，它会回退到可执行文件旁 `MicaTuneData`，再回退到临时目录；选定的数据根目录下再创建 `cache` 与 `userdata` 子目录树。
 
 ### Q13：现在在哪里切换浅色、深色或跟随系统？
 
@@ -3570,11 +3590,11 @@ userdata\playlists\library.cfg
 
 ### Q17：为什么“透明效果”开关会变灰并强制关闭？
 
-因为 Windows 系统“透明效果”当前未启用。MPlayer 不会绕过系统设置，会回退到不透明纯色背景；系统重新启用后开关恢复可用。
+因为 Windows 系统“透明效果”当前未启用。MicaTune 不会绕过系统设置，会回退到不透明纯色背景；系统重新启用后开关恢复可用。
 
 ### Q18：手动主题色会修改 Windows 系统强调色吗？
 
-不会。它只在 MPlayer 进程内覆盖当前主题的强调色画刷并持久化；选择“跟随系统”会恢复 Windows 当前强调色。
+不会。它只在 MicaTune 进程内覆盖当前主题的强调色画刷并持久化；选择“跟随系统”会恢复 Windows 当前强调色。
 
 ### Q19：为什么页面切出后不是只隐藏，而是从 `PageHost.Children` 移除？
 
@@ -3616,7 +3636,7 @@ volume_wheel_step_percent 5
 - 移除全部 C# 代码、`.csproj`、.NET Runtime 分发和临时跨语言桥接。
 - 前端为 WinUI 3 / C++/WinRT，只负责 XAML、视觉树、动画、导航、输入、对话框、可访问性与呈现状态。
 - 后端为 C++20，独占音乐库、搜索、扫描、配置、偏好、播放缓存、播放队列、错误语义、封面调度与持久化。
-- `MPlayer.Engine` 保持平台独立和可测试；在 `1.0.0-alpha.1` 开始更换 FFmpeg 之前，完成从当前 C# 引擎到 C++20 引擎及其媒体后端契约的切换。
+- `MicaTune.Engine` 保持平台独立和可测试；在 `1.0.0-alpha.1` 开始更换 FFmpeg 之前，完成从当前 C# 引擎到 C++20 引擎及其媒体后端契约的切换。
 - 外部行为、数据格式和扩展边界在 `0.1.0` 正式版后保持兼容；内部 C# API 不属于需要保留的兼容接口。
 - 无法消除的平台约束只允许存在于 WinUI/C++/WinRT、Windows App SDK、Win32/WinRT 和 FFmpeg 等适配层，不进入领域模型和播放状态机；不把“零技术债”理解为不存在的平台约束。
 
@@ -3640,7 +3660,7 @@ volume_wheel_step_percent 5
 全 C++ 收口版本必须同时满足：
 
 - 仓库中不再存在 `.cs`、`.csproj` 或 C# 工程引用。
-- 发布物不包含 .NET Runtime、`MPlayer.Engine.dll` 或 C# 过渡桥接。
+- 发布物不包含 .NET Runtime、`MicaTune.Engine.dll` 或 C# 过渡桥接。
 - WinUI 页面和代码后置不读取 CFG、不扫描文件、不管理队列、不直接维护业务状态。
 - C++20 引擎通过不依赖 WinUI 的完整行为测试；AppCore 与持久化测试在 C++ 下覆盖现有行为矩阵。
 - Debug/Release 构建、便携打包、解压启动和 UI Automation 全部通过。
@@ -3648,7 +3668,7 @@ volume_wheel_step_percent 5
 
 ### 当前地基：CFG 持久化与 Alpha 兼容策略
 
-- 当前地基包括：C++20 `MPlayer.Config.Core`/`MPlayer.Config.Native`/`MPlayer.Storage.Native`、C# 中性模型与领域映射、事务协调、三个服务、禁止系统命令执行和标准化便携 DLL 分发。
+- 当前地基包括：C++20 `MicaTune.Config.Core`/`MicaTune.Config.Native`/`MicaTune.Storage.Native`、C# 中性模型与领域映射、事务协调、三个服务、禁止系统命令执行和标准化便携 DLL 分发。
 - `0.1.0-alpha.*` 阶段不保证兼容性，可以直接调整格式与行为；旧 JSON 自动迁移已移除，`library.cfg` 已升级为 v2。
 - `0.1.0` 正式版发布后，正式版所确立的 CFG 格式、语义和行为成为后续版本兼容基线，届时不兼容变化必须提供迁移。
 - `library.cfg v2` 使用独立的 `ulong` Root/Track 自然数 ID、最小空闲值复用和显式连续 `position`。
@@ -3658,7 +3678,7 @@ volume_wheel_step_percent 5
 - 建立 C++/WinRT WinUI 3 最小验证工程，先确认 XAML、绑定、异步事件、资源发布、自包含打包和 UI Automation 可行，再扩大迁移范围。
 - 为当前 `PlaybackEngine` 增加不依赖 WinUI 的自动化测试与假 `IPlaybackBackend`，覆盖队列、随机、循环、加载竞态和结束处理，形成后续 C++20 重写必须保持的行为基线。
 - 拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度、外观协调与持久化职责，为迁入 C++ AppCore 做准备。
-- 保持 `MPlayer.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
+- 保持 `MicaTune.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
 - 保持原生配置、存储模块的纯内存/事务边界，并为 C# 映射器和服务的 C++ 迁移建立等价测试。
 - 在 C++ AppCore 中由单一 Track 生命周期入口统一处理曲库、播放状态、播放队列与封面缓存清理，避免依赖 WinUI 协调层维持 ID 复用安全。
 - 将批量 ID 分配、稳定排序、写前领域校验和连续 `position` 不变量迁入原生测试基线，避免仅由调用顺序保证正确性。
@@ -3701,10 +3721,10 @@ volume_wheel_step_percent 5
 
 ### 24.1 许可证范围
 
-MPlayer 使用两层许可范围：
+MicaTune 使用两层许可范围：
 
 ```text
-MPlayer 源代码的原创部分                   → Apache-2.0
+MicaTune 源代码的原创部分                   → Apache-2.0
 Microsoft Windows App SDK / WinUI 等组件   → 各自原始许可证
 ```
 
@@ -3719,7 +3739,7 @@ XAML、项目和 manifest 文件使用 XML 注释包裹相同两行文本。版�
 
 `NOTICE` 声明：
 
-- MPlayer 源代码的原创部分适用 Apache-2.0 许可。
+- MicaTune 源代码的原创部分适用 Apache-2.0 许可。
 - 第三方组件不被重新许可为 Apache-2.0。
 - 自包含便携版额外分发 .NET Runtime，其 MIT 许可证与第三方声明保存在 `THIRD-PARTY-NOTICES/`。
 - 第三方清单所在位置。
@@ -3749,7 +3769,7 @@ THIRD-PARTY-NOTICES/
 
 这些文件保留构建所用 NuGet 包缓存和自包含运行时包中的许可证与声明正文，并统一规范为 UTF-8 LF 换行，以保持跨平台贡献流程一致；与供应商原始副本相比仅可能换行符不同。当前目录包含 14 份许可/声明文本，`SHA256SUMS.txt` 记录仓库及发布包内 LF 副本的精确 SHA-256。
 
-同样的文件同时作为 `EmbeddedResource` 编译进 `MPlayer.dll`，由 `LicenseRegistry` 加载。应用内“关于 → 开放源代码许可”页硬编码展示项目许可和全部第三方许可证/声明，因此不依赖 `THIRD-PARTY-NOTICES/` 外部目录是否被用户保留。
+同样的文件同时作为 `EmbeddedResource` 编译进 `MicaTune.dll`，由 `LicenseRegistry` 加载。应用内“关于 → 开放源代码许可”页硬编码展示项目许可和全部第三方许可证/声明，因此不依赖 `THIRD-PARTY-NOTICES/` 外部目录是否被用户保留。
 
 许可清单由 `LicenseRegistry.Documents` 数据驱动。新增一个内嵌文档的步骤：
 
@@ -3757,7 +3777,7 @@ THIRD-PARTY-NOTICES/
 2. 更新 `SHA256SUMS.txt`。
 3. 在 `LicenseRegistry.Documents` 中增加 `LicenseDocument`。
 4. 确保 csproj 的 `EmbeddedResource` 包含该 `.txt` 文件。
-5. 重新构建并确认资源名出现在 `MPlayer.dll` 清单中。
+5. 重新构建并确认资源名出现在 `MicaTune.dll` 清单中。
 
 `Microsoft.Windows.SDK.BuildTools` 和 `Microsoft.Windows.SDK.NET.Ref` 包本身没有本地许可证文件，NuGet 元数据指向：
 
@@ -3769,7 +3789,7 @@ https://aka.ms/WinSDKLicenseURL
 
 ### 24.3 构建输出自动携带
 
-`MPlayer.App.csproj` 将以下内容复制到 Debug/Release 输出根目录：
+`MicaTune.App.csproj` 将以下内容复制到 Debug/Release 输出根目录：
 
 ```text
 LICENSE
@@ -3779,7 +3799,7 @@ THIRD-PARTY-NOTICES/
 
 因此分发整个输出目录时，会同时携带项目许可和第三方原始声明。
 
-与此同时，`MPlayer.App.csproj` 将以下文件嵌入程序集：
+与此同时，`MicaTune.App.csproj` 将以下文件嵌入程序集：
 
 ```text
 LICENSE
@@ -3787,7 +3807,7 @@ NOTICE
 THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 ```
 
-所以即使只分发 `MPlayer.exe` 与 `MPlayer.dll`，应用内许可页仍能显示完整文本。
+所以即使只分发 `MicaTune.exe` 与 `MicaTune.dll`，应用内许可页仍能显示完整文本。
 
 ### 24.4 合规边界
 
@@ -3808,34 +3828,34 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 需求 | 首选文件 |
 |---|---|
 | 改全局代码风格 | `.editorconfig` |
-| 改 App 模型类型定义 | `src/MPlayer.App/Models/*.cs` |
-| 改播放数据/循环模式 | `src/MPlayer.Engine/TrackData.cs`、`RepeatMode.cs` |
-| 改主窗口壳层、导航、拖放或 InfoBar | `src/MPlayer.App/MainWindow.xaml(.cs)` |
-| 改独立音乐库页、搜索、列表或空状态 | `src/MPlayer.App/Views/LibraryPage.xaml(.cs)` |
-| 改独立正在播放页 | `src/MPlayer.App/Views/NowPlayingPage.xaml(.cs)` |
-| 改底部播放栏、播放控件或滚轮事件 | `src/MPlayer.App/Controls/PlayerBar.xaml(.cs)` |
-| 改独立设置页 | `src/MPlayer.App/Views/SettingsPage.xaml(.cs)` |
-| 改独立外观页与选项状态 | `src/MPlayer.App/Views/AppearancePage.xaml(.cs)` |
-| 改独立关于页与 GitHub 外链 | `src/MPlayer.App/Views/AboutPage.xaml(.cs)` |
-| 改独立许可页与许可内容加载 | `src/MPlayer.App/Views/LicensesPage.xaml(.cs)` |
-| 改共享控件样式 | `src/MPlayer.App/Resources/ControlStyles.xaml` |
-| 改页面级转场 | `src/MPlayer.App/MainWindow.xaml.cs` 另见 7.13 页面与许可内容转场 |
-| 改许可内容转场 | `src/MPlayer.App/Views/LicensesPage.xaml.cs` 另见 7.13 页面与许可内容转场 |
-| 改主题色预设/颜色解析 | `src/MPlayer.App/Models/AccentColorPalette.cs` |
+| 改 App 模型类型定义 | `src/MicaTune.App/Models/*.cs` |
+| 改播放数据/循环模式 | `src/MicaTune.Engine/TrackData.cs`、`RepeatMode.cs` |
+| 改主窗口壳层、导航、拖放或 InfoBar | `src/MicaTune.App/MainWindow.xaml(.cs)` |
+| 改独立音乐库页、搜索、列表或空状态 | `src/MicaTune.App/Views/LibraryPage.xaml(.cs)` |
+| 改独立正在播放页 | `src/MicaTune.App/Views/NowPlayingPage.xaml(.cs)` |
+| 改底部播放栏、播放控件或滚轮事件 | `src/MicaTune.App/Controls/PlayerBar.xaml(.cs)` |
+| 改独立设置页 | `src/MicaTune.App/Views/SettingsPage.xaml(.cs)` |
+| 改独立外观页与选项状态 | `src/MicaTune.App/Views/AppearancePage.xaml(.cs)` |
+| 改独立关于页与 GitHub 外链 | `src/MicaTune.App/Views/AboutPage.xaml(.cs)` |
+| 改独立许可页与许可内容加载 | `src/MicaTune.App/Views/LicensesPage.xaml(.cs)` |
+| 改共享控件样式 | `src/MicaTune.App/Resources/ControlStyles.xaml` |
+| 改页面级转场 | `src/MicaTune.App/MainWindow.xaml.cs` 另见 7.13 页面与许可内容转场 |
+| 改许可内容转场 | `src/MicaTune.App/Views/LicensesPage.xaml.cs` 另见 7.13 页面与许可内容转场 |
+| 改主题色预设/颜色解析 | `src/MicaTune.App/Models/AccentColorPalette.cs` |
 | 改外观模式/透明效果/强调色的应用 | `MainWindow.xaml(.cs)` + `Views/AppearancePage.xaml(.cs)` + `PlayerViewModel.cs` + `AppPreferences.cs` + `PreferencesService.cs` |
-| 改右下角 InfoBar 样式 | `src/MPlayer.App/MainWindow.xaml` |
-| 改水印叠加层 | `src/MPlayer.App/Controls/WatermarkOverlay.xaml(.cs)` |
-| 改队列/播放状态机 | `src/MPlayer.Engine/PlaybackEngine.cs` |
-| 改播放后端契约 | `src/MPlayer.Engine/IPlaybackBackend.cs` |
-| 改 Windows MediaPlayer 封装 | `src/MPlayer.App/Services/PlaybackService.cs` |
-| 改文件扫描/去重 | `src/MPlayer.App/Services/LibraryService.cs` |
+| 改右下角 InfoBar 样式 | `src/MicaTune.App/MainWindow.xaml` |
+| 改水印叠加层 | `src/MicaTune.App/Controls/WatermarkOverlay.xaml(.cs)` |
+| 改队列/播放状态机 | `src/MicaTune.Engine/PlaybackEngine.cs` |
+| 改播放后端契约 | `src/MicaTune.Engine/IPlaybackBackend.cs` |
+| 改 Windows MediaPlayer 封装 | `src/MicaTune.App/Services/PlaybackService.cs` |
+| 改文件扫描/去重 | `src/MicaTune.App/Services/LibraryService.cs` |
 | 改封面缓存 | `CoverCacheService.cs` + `PlayerViewModel.cs` + `AppPaths.cs` |
 | 改播放状态字段 | `AppPlaybackState.cs` + `PlaybackStateService.cs` |
 | 改用户偏好字段 | `AppPreferences.cs` + `PreferencesService.cs` |
 | 改音量滚轮步长/接口 | `AppPreferences.cs` + `PreferencesService.cs` + `PlayerViewModel.cs` + `Controls/PlayerBar.xaml.cs` |
 | 改列表项 | `TrackItem.cs` |
 | 改数据目录策略 | `AppPaths.cs` |
-| 改构建选项 | `MPlayer.sln`、`MPlayer.App.csproj`、`MPlayer.Engine.csproj` |
+| 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj` |
 | 制作自包含便携 ZIP | `scripts/Package-Portable.ps1` |
 
 ## 附录 B：维护检查清单
@@ -3844,7 +3864,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 
 - [ ] Debug x64 构建通过。
 - [ ] Release x64 构建通过。
-- [ ] Release 输出目录没有测试用 `MPlayerData`、`cache` 或 `userdata`。
+- [ ] Release 输出目录没有测试用 `MicaTuneData`、`cache` 或 `userdata`。
 - [ ] 首次启动自动创建 `cache/`、`cache/covers/`、`userdata/config/`、`userdata/playlists/` 以及默认日志和三个 CFG 文件。
 - [ ] 删除任一目录或文件后重启可静默重建。
 - [ ] 旧版根目录文件、结构化 `playback-states.json`/`autoexec.json`/`library.json` 与 `library.cfg v1` 均保持原样，不会被读取、迁移或删除。
@@ -3879,8 +3899,8 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] `/p:EnableWatermark=true|false` 能够覆盖基于版本的自动判断。
 - [ ] 关于页“在 Github 上查看”能打开默认浏览器访问项目仓库，且界面不显示 URL。
 - [ ] 便携 ZIP 包含完整自包含 .NET 运行时、README、项目许可和全部第三方声明。
-- [ ] 便携 ZIP 包含并可从解压目录加载 `MPlayer.Config.Native.dll` 与 `MPlayer.Storage.Native.dll`。
-- [ ] 便携 ZIP 不含 PDB、`MPlayerData`、`cache`、`userdata` 或封面缓存，且 SHA-256 校验文件匹配。
+- [ ] 便携 ZIP 包含并可从解压目录加载 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`。
+- [ ] 便携 ZIP 不含 PDB、`MicaTuneData`、`cache`、`userdata` 或封面缓存，且 SHA-256 校验文件匹配。
 
 ---
 

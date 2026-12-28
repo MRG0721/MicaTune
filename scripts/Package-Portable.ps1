@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$projectPath = Join-Path $repoRoot 'src\MPlayer.App\MPlayer.App.csproj'
+$projectPath = Join-Path $repoRoot 'src\MicaTune.App\MicaTune.App.csproj'
 if (!(Test-Path -LiteralPath $MSBuildPath -PathType Leaf))
 {
     throw "MSBuild was not found: $MSBuildPath. Pass -MSBuildPath explicitly."
@@ -33,10 +33,10 @@ $versionValue = @(
 $version = [string]$versionValue
 if ([string]::IsNullOrWhiteSpace($version))
 {
-    throw 'Unable to read Version from MPlayer.App.csproj.'
+    throw 'Unable to read Version from MicaTune.App.csproj.'
 }
 
-$packageName = "MPlayer-$version-win-x64"
+$packageName = "MicaTune-$version-win-x64"
 $publishRoot = Join-Path $outputRootFull 'publish'
 $publishDir = Join-Path $publishRoot $packageName
 $zipPath = Join-Path $outputRootFull "$packageName-portable.zip"
@@ -78,7 +78,7 @@ if ($LASTEXITCODE -ne 0)
 Get-ChildItem -LiteralPath $publishDir -Recurse -File -Filter '*.pdb' |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 
-$dataDirectory = Join-Path $publishDir 'MPlayerData'
+$dataDirectory = Join-Path $publishDir 'MicaTuneData'
 if (Test-Path -LiteralPath $dataDirectory)
 {
     Remove-Item -LiteralPath $dataDirectory -Recurse -Force
@@ -88,13 +88,13 @@ Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') `
     -Destination (Join-Path $publishDir 'README.md') -Force
 
 $requiredPaths = @(
-    'MPlayer.exe'
-    'MPlayer.dll'
-    'MPlayer.Engine.dll'
-    'MPlayer.Config.Native.dll'
-    'MPlayer.Storage.Native.dll'
-    'MPlayer.deps.json'
-    'MPlayer.runtimeconfig.json'
+    'MicaTune.exe'
+    'MicaTune.dll'
+    'MicaTune.Engine.dll'
+    'MicaTune.Config.Native.dll'
+    'MicaTune.Storage.Native.dll'
+    'MicaTune.deps.json'
+    'MicaTune.runtimeconfig.json'
     'coreclr.dll'
     'hostfxr.dll'
     'hostpolicy.dll'
@@ -108,7 +108,7 @@ $requiredPaths = @(
     'Views\LicensesPage.xbf'
     'Views\NowPlayingPage.xbf'
     'Views\SettingsPage.xbf'
-    'MPlayer.pri'
+    'MicaTune.pri'
     'LICENSE'
     'NOTICE'
     'README.md'
@@ -129,7 +129,7 @@ foreach ($relativePath in $requiredPaths)
 }
 
 $runtimeConfig = Get-Content -Raw -Encoding UTF8 -LiteralPath (
-    Join-Path $publishDir 'MPlayer.runtimeconfig.json'
+    Join-Path $publishDir 'MicaTune.runtimeconfig.json'
 ) | ConvertFrom-Json
 $includedFrameworks = @($runtimeConfig.runtimeOptions.includedFrameworks)
 if ($null -eq $runtimeConfig.runtimeOptions.includedFrameworks -or $includedFrameworks.Count -eq 0)

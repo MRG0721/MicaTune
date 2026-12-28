@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-This directory lists the third-party software used by MPlayer and preserves
+This directory lists the third-party software used by MicaTune and preserves
 the license and notice texts distributed with the NuGet packages and
 self-contained runtime packs used by the current project.
 
-The original portions of MPlayer source code are licensed under Apache-2.0.
+The original portions of MicaTune source code are licensed under Apache-2.0.
 The notices in this directory do not relicense any Microsoft or other
 third-party component under Apache-2.0. Each component remains subject to its
 own terms.
@@ -41,7 +41,7 @@ terms preserved in `Microsoft.WindowsAppSDK-2.7.2-license.txt`.
 |---|---:|---|---|
 | Microsoft.NETCore.App.Runtime.win-x64 | 11.0.1 | .NET 11 runtime redistributed in self-contained portable builds | `Microsoft.NETCore.App.Runtime.win-x64-11.0.1-LICENSE.txt`; `Microsoft.NETCore.App.Runtime.win-x64-11.0.1-THIRD-PARTY-NOTICES.txt` |
 | Microsoft.Windows.AI.MachineLearning | 2.5.103 | Windows ML Runtime redistributed transitively by Windows App SDK | `Microsoft.Windows.AI.MachineLearning-2.5.103-license.txt`; `Microsoft.Windows.AI.MachineLearning-2.5.103-ThirdPartyNotices.txt` |
-| Microsoft.Web.WebView2 | 1.0.3719.77 | Transitive Windows App SDK / WinUI package; WebView is not used by MPlayer source, but loader/projection files can appear in output | `Microsoft.Web.WebView2-1.0.3719.77-LICENSE.txt`; `Microsoft.Web.WebView2-1.0.3719.77-NOTICE.txt` |
+| Microsoft.Web.WebView2 | 1.0.3719.77 | Transitive Windows App SDK / WinUI package; WebView is not used by MicaTune source, but loader/projection files can appear in output | `Microsoft.Web.WebView2-1.0.3719.77-LICENSE.txt`; `Microsoft.Web.WebView2-1.0.3719.77-NOTICE.txt` |
 | System.Numerics.Tensors | 9.0.0 | Transitive .NET package redistributed in output | `System.Numerics.Tensors-9.0.0-LICENSE.txt`; `System.Numerics.Tensors-9.0.0-THIRD-PARTY-NOTICES.txt` |
 | Microsoft.Windows.SDK.BuildTools.MSIX | 1.7.251221100 | Build-time Windows SDK/MSIX tooling | `Microsoft.Windows.SDK.BuildTools.MSIX-1.7.251221100-sdk_license.txt`; `Microsoft.Windows.SDK.BuildTools.MSIX-1.7.251221100-NOTICE.txt` |
 | Microsoft.Windows.SDK.NET.Ref | 10.0.26100.87 | Windows SDK .NET targeting/reference projection | Microsoft Windows SDK license, <https://aka.ms/WinSDKLicenseURL>; package contains no local license text |

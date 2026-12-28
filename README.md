@@ -1,4 +1,4 @@
-# MPlayer
+# MicaTune
 
 一个使用 WinUI 3 / C# 前端与 C++20 配置/存储原生模块实现的 Windows 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
 
@@ -14,12 +14,12 @@
 
 ## 应用数据与缓存
 
-应用首次启动后会自动创建结构化的数据目录，默认位于 `%LocalAppData%\MPlayer`；如果该位置不可写，会回退到可执行文件旁的 `MPlayerData`，再回退到 `%TEMP%\MPlayer`。
+应用首次启动后会自动创建结构化的数据目录，默认位于 `%LocalAppData%\MicaTune`；如果该位置不可写，会回退到可执行文件旁的 `MicaTuneData`，再回退到 `%TEMP%\MicaTune`。
 
 ```text
-MPlayer/
+MicaTune/
 ├─ cache/
-│  ├─ mplayer.log
+│  ├─ micatune.log
 │  ├─ playback-states.cfg
 │  └─ covers/
 └─ userdata/
@@ -35,7 +35,7 @@ MPlayer/
 
 ## 便携版分发
 
-自包含便携 ZIP 解压后请保留全部文件并运行 `MPlayer.exe`，不要只复制单独的 EXE。
+自包含便携 ZIP 解压后请保留全部文件并运行 `MicaTune.exe`，不要只复制单独的 EXE。
 
 ## 可支持运行的最低环境要求
 
@@ -47,7 +47,7 @@ MPlayer/
 
 ## 许可证
 
-MPlayer 源代码的原创部分采用 [Apache License 2.0](LICENSE)，项目归属与第三方组件范围见 [NOTICE](NOTICE)。
+MicaTune 源代码的原创部分采用 [Apache License 2.0](LICENSE)，项目归属与第三方组件范围见 [NOTICE](NOTICE)。
 
 随应用分发的第三方组件（包括自包含发布中的 .NET Runtime）继续适用各自的许可证，不因本项目采用 Apache-2.0 而重新许可。组件清单和原始许可证文本位于 [THIRD-PARTY-NOTICES/README.md](THIRD-PARTY-NOTICES/README.md) 与 `THIRD-PARTY-NOTICES/` 目录。
 

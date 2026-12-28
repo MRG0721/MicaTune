@@ -1,0 +1,38 @@
+<!--
+// Copyright 2026 MRG0721
+// SPDX-License-Identifier: Apache-2.0
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>MicaTune.App.Config.Tests</RootNamespace>
+    <AssemblyName>MicaTune.App.Config.Tests</AssemblyName>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
+    <NoWarn>$(NoWarn);NU1801</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MicaTune.App\MicaTune.App.csproj" />
+  </ItemGroup>
+
+  <Target Name="CopyNativeConfigDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <_NativeConfigTestDll Include="$(MSBuildProjectDirectory)\..\..\src\MicaTune.Config.Native\bin\$(Platform)\$(Configuration)\MicaTune.Config.Native.dll" />
+      <_NativeConfigTestDll Include="$(MSBuildProjectDirectory)\..\..\src\MicaTune.Storage.Native\bin\$(Platform)\$(Configuration)\MicaTune.Storage.Native.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_NativeConfigTestDll)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

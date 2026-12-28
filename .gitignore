@@ -6,7 +6,7 @@ obj/
 .vs/
 .idea/
 .dotnet-cli/
-MPlayerData/
+MicaTuneData/
 exclusions/
 *.user
 *.suo
