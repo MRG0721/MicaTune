@@ -1,0 +1,17 @@
+// Copyright 2026 MRG0721
+// SPDX-License-Identifier: Apache-2.0
+
+namespace MicaTune.WinUI.Validation
+{
+    runtimeclass MainPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        MainPage();
+        String StatusText { get; };
+    }
+
+    [default_interface]
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+    }
+}

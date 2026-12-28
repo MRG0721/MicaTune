@@ -263,7 +263,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 63 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目和 5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）：
+当前包含 63 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -283,7 +283,8 @@ MicaTune/
 │  ├─ MicaTune.Config.Tests/
 │  ├─ MicaTune.Config.Native.Tests/
 │  ├─ MicaTune.Engine.Tests/
-│  └─ MicaTune.Storage.Tests/
+│  ├─ MicaTune.Storage.Tests/
+│  └─ MicaTune.WinUI.Validation/
 └─ src/
    ├─ MicaTune.App/
    │  ├─ MicaTune.App.csproj
@@ -457,6 +458,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
 | `MicaTune.App.Config.Tests` | 2 文件 / 686 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除与损坏文件保持 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1045 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/定位/失败/结束处理测试 |
+| `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MicaTuneData/` 已在 `.gitignore` 中忽略。
 
@@ -2064,7 +2066,7 @@ Release：
   /restore /m /p:Configuration=Release /p:Platform=x64 /p:NuGetAudit=false /v:minimal
 ```
 
-原生 C++20 项目、三套原生契约测试与两套托管测试已纳入 `MicaTune.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
+原生 C++20 项目、三套原生契约测试、两套托管测试和 C++/WinRT WinUI 3 最小验证工程已纳入 `MicaTune.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
 
 ```powershell
 & '.\tests\MicaTune.Config.Tests\bin\x64\Debug\MicaTune.Config.Tests.exe'
@@ -2075,6 +2077,12 @@ Release：
 ```
 
 Release 测试使用对应的 `Release` 输出目录。
+
+C++/WinRT WinUI 3 最小验证程序用于真实窗口、XAML、绑定、异步事件、资源与 UI Automation 检查，不是无界面自动化测试：
+
+```powershell
+& '.\tests\MicaTune.WinUI.Validation\bin\x64\Debug\MicaTune.WinUI.Validation.exe'
+```
 
 ### 16.3 输出路径
 
@@ -2685,6 +2693,17 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Debug x64 与 Release x64 完整解决方案构建通过；`MicaTune.Storage.Tests` 在两种配置下均通过 39 项检查。
 - 后续最小 C++/WinRT WinUI 3 工程和全部自编 C++20 模块按 D-023 继续使用 `/MT`；Windows App SDK/WinUI 预编译平台组件按其自身运行库分发，不作为自编代码改用 `/MD` 的理由。
 
+### 18.32 C++/WinRT WinUI 3 最小验证工程
+
+- 新增 `tests/MicaTune.WinUI.Validation`，目标为 unpackaged x64 C++20 WinUI 3 桌面程序；项目设置 `WindowsPackageType=None`、`AppxPackage=false`、`WindowsAppSDKSelfContained=true`，最低平台版本保持 `10.0.19041.0`。
+- 显式包引用只有 `Microsoft.WindowsAppSDK 2.7.2`、`Microsoft.Windows.CppWinRT 3.1.261203.4` 和 `Microsoft.Windows.SDK.BuildTools 10.0.28000.3231`；未引入 WIL 或其他第三方库，Windows App SDK 传递依赖除外。
+- 工程显式使用静态运行库：Debug `/MTd`、Release `/MT`。Release EXE 的 `dumpbin /dependents` 只列出 Windows 系统 DLL，无 `VCRUNTIME*`、`MSVCP*` 或 `ucrtbase` 依赖；未采用官方示例的 HybridCRT 方案。
+- XAML 编译生成 `App.xbf`、`MainWindow.xbf`、`MainPage.xbf` 和 `MicaTune.WinUI.Validation.pri`；`MainPage` 使用 `x:Bind StatusText` 验证绑定，并声明返回 `IAsyncAction` 的按钮事件处理器。
+- 实测 `winrt::resume_after` 之后的 C++/WinRT 续体不保证位于 WinUI UI 线程；事件处理器通过 `DispatcherQueue.TryEnqueue` 显式回到 UI 线程后更新状态与按钮可用性。
+- Debug x64 与 Release x64 构建通过。Debug/Release 真实窗口均可由 UI Automation 找到 `ValidationTitle`、`ValidationStatus` 和 `AsyncValidationButton`；初始绑定文本为 `Binding ready`，调用按钮后异步更新为 `Async event completed`，窗口正常关闭且退出码为 0。
+- 将 Release 输出复制到独立临时目录后再次启动验证：目录共 298 个文件，`MicaTune.WinUI.Validation.exe`、`Microsoft.ui.xaml.dll` 和 `Microsoft.WindowsAppRuntime.dll` 均从该临时目录加载，无系统级 Windows App SDK Runtime 依赖；UI Automation 结果与构建目录一致，退出码为 0。
+- 完整解决方案 Debug/Release 构建通过；现有五套自动化测试在两种配置下继续全部通过（151 / 65 / 39 / 96 / 234）。验证工程不改变正式 MicaTune 应用、版本号或打包脚本。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2750,6 +2769,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 初始焦点曾出现落在 NavigationView 折叠按钮并显示焦点框的问题；当前保留 `InitialFocusSink` 及延迟聚焦逻辑，但该方案依赖 WinUI 内部焦点时序，换控件版本后应重新验证。
 - `LibraryChanged` 和 `StateChanged` 可能在同一操作中触发多次 UI 更新；当前曲库规模下可接受。
 - 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MicaTune.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
+- `MicaTune.WinUI.Validation` 仅验证 C++/WinRT WinUI 3 工具链与最小运行链路，尚未承载正式页面、导航、Mica 或业务状态；正式迁移前仍应继续拆分 `PlayerViewModel` 并把业务迁入 C++20 AppCore。
 
 ### 19.6 发布边界
 
@@ -3738,7 +3758,7 @@ volume_wheel_step_percent 5
 
 ### 路线内的近期工程任务
 
-- 建立 C++/WinRT WinUI 3 最小验证工程，先确认 XAML、绑定、异步事件、资源发布、自包含打包和 UI Automation 可行，再扩大迁移范围。
+- C++/WinRT WinUI 3 最小验证工程已完成：确认 `/MT`、XAML/XBF/PRI、`x:Bind`、异步事件、自包含复制启动和 UI Automation 均可行；后续正式前端迁移沿用该工程配置与 `DispatcherQueue` 回 UI 线程约束。
 - 当前 C# `PlaybackEngine` 已由 `MicaTune.Engine.Tests` 的假 `IPlaybackBackend` 基线覆盖；后续把这些用例移植到 C++20 引擎测试，确保重写行为等价后再删除 C# 实现。
 - 拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度、外观协调与持久化职责，为迁入 C++ AppCore 做准备。
 - 保持 `MicaTune.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
@@ -3919,6 +3939,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改列表项 | `TrackItem.cs` |
 | 改数据目录策略 | `AppPaths.cs` |
 | 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj` |
+| 验证 C++/WinRT WinUI 3 最小构建、XAML、绑定、异步事件、自包含发布与 UI Automation | `tests/MicaTune.WinUI.Validation/` |
 | 制作自包含便携 ZIP | `scripts/Package-Portable.ps1` |
 
 ## 附录 B：维护检查清单
@@ -3941,6 +3962,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 搜索、清空、移除正常。
 - [ ] 重启恢复当前曲目、位置、音量、模式和主题。
 - [ ] `MicaTune.Engine.Tests` 在 Debug/Release 通过；修改播放行为时同步补充假后端用例。
+- [ ] `MicaTune.WinUI.Validation` 在 Debug/Release 下以 `/MTd`/`/MT` 构建并完成真实窗口 UI Automation：`Binding ready` → 按钮异步更新为 `Async event completed`。
 - [ ] 所有自编 C++ 项目在 Debug/Release 中分别使用 `/MTd`/`/MT`；新增第三方库已按 D-023 审核运行库和许可证。
 - [ ] `userdata/config/autoexec.cfg` 包含 `volume_wheel_step_percent`（默认 `2`，`0` 禁用）；修改后按该值生效，越界值归一化为 `0`～`100`。
 - [ ] 鼠标悬停在静音按钮或音量滑块控件范围内滚动滚轮时，按配置步长增加/降低音量，并在 0%/100% 正确截断；外部空白不响应。

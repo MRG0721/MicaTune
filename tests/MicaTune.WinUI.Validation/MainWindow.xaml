@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+// Copyright 2026 MRG0721
+// SPDX-License-Identifier: Apache-2.0
+-->
+<Window
+    x:Class="MicaTune.WinUI.Validation.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MicaTune.WinUI.Validation"
+    Title="MicaTune C++/WinRT Validation">
+    <local:MainPage />
+</Window>
