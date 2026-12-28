@@ -38,6 +38,7 @@ internal static class Program
         TestLibraryV2MappingAndRoundTrip(directory.Path);
         TestLibraryIdReusePositionsAndCoverCleanup(directory.Path);
         TestFolderInputOrderMatchesPositions(directory.Path);
+        TestUnsupportedAudioExtensionsAreExcluded(directory.Path);
         TestCorruptAndUnsupportedCfgAreNotOverwritten(directory.Path);
         TestMapperValidation();
         TestCoverCacheDelete(directory.Path);
@@ -452,6 +453,128 @@ internal static class Program
                 .SequenceEqual(new[] { "0", "1", "2" }),
             "folder-added ids follow persisted positions",
             409);
+    }
+
+    private static void TestUnsupportedAudioExtensionsAreExcluded(string root)
+    {
+        Check(
+            LibraryService.SupportedExtensions.SequenceEqual(
+                new[] { ".mp3", ".flac", ".wav", ".m4a", ".aac" }),
+            "supported extension whitelist matches Windows documented formats",
+            462);
+
+        var directory = Path.Combine(root, "library-format-gate");
+        var scanDirectory = Path.Combine(directory, "scan");
+        Directory.CreateDirectory(scanDirectory);
+
+        var allowedAac = CreateAudioFixture(scanDirectory, "A.aac");
+        var allowedFlac = CreateAudioFixture(scanDirectory, "A.flac");
+        var allowedM4a = CreateAudioFixture(scanDirectory, "A.m4a");
+        var allowedMp3 = CreateAudioFixture(scanDirectory, "A.mp3");
+        var allowedWav = CreateAudioFixture(scanDirectory, "A.wav");
+        var blockedOgg = CreateAudioFixture(scanDirectory, "Blocked.ogg");
+        var blockedOggUpper = CreateAudioFixture(scanDirectory, "BlockedUpper.OGG");
+        var blockedOpus = CreateAudioFixture(scanDirectory, "Blocked.opus");
+
+        var scanned = LibraryService.ScanFolder(scanDirectory);
+        Check(
+            scanned.Select(path => Path.GetFileName(path))
+                .SequenceEqual(new[] { "A.aac", "A.flac", "A.m4a", "A.mp3", "A.wav" }),
+            "folder scan excludes Ogg and Opus",
+            477);
+
+        var cfgPath = Path.Combine(directory, "library.cfg");
+        var service = new LibraryService(cfgPath);
+        var added = service.AddFiles(
+            new[]
+            {
+                blockedOgg,
+                blockedOggUpper,
+                blockedOpus,
+                allowedWav,
+                allowedM4a,
+                allowedAac,
+                allowedFlac,
+                allowedMp3
+            });
+        Check(
+            added.Select(track => track.FileName)
+                .SequenceEqual(new[] { "A.aac", "A.flac", "A.m4a", "A.mp3", "A.wav" }),
+            "file import excludes Ogg and Opus",
+            499);
+        Check(service.AddFiles(new[] { blockedOgg, blockedOpus }).Count == 0, "blocked formats are not added", 503);
+        Check(
+            File.Exists(blockedOgg) && File.Exists(blockedOggUpper) && File.Exists(blockedOpus),
+            "blocked source files remain untouched",
+            506);
+
+        var existingDirectory = Path.Combine(directory, "existing");
+        var existingMusic = Path.Combine(existingDirectory, "music");
+        var existingCovers = Path.Combine(existingDirectory, "covers");
+        Directory.CreateDirectory(existingMusic);
+        Directory.CreateDirectory(existingCovers);
+        var keep = CreateAudioFixture(existingMusic, "keep.wav");
+        var legacyOgg = CreateAudioFixture(existingMusic, "legacy.ogg");
+        var legacyOpus = CreateAudioFixture(existingMusic, "legacy.opus");
+
+        var existingDocument = new ConfigDocument(2);
+        existingDocument.Commands.Add(Command("root", ("0", false), (existingMusic, true)));
+        existingDocument.Commands.Add(Command(
+            "track",
+            ("1", false),
+            ("0", false),
+            ("0", false),
+            ("legacy.ogg", true),
+            ("legacy", true)));
+        existingDocument.Commands.Add(Command(
+            "track",
+            ("2", false),
+            ("0", false),
+            ("1", false),
+            ("legacy.opus", true),
+            ("legacy opus", true)));
+        existingDocument.Commands.Add(Command(
+            "track",
+            ("3", false),
+            ("0", false),
+            ("2", false),
+            ("keep.wav", true),
+            ("keep", true)));
+        var existingCfgPath = Path.Combine(existingDirectory, "library.cfg");
+        Check(
+            ConfigFileTransaction.TryWriteDocument(existingCfgPath, existingDocument, out _),
+            "legacy library fixture writes",
+            542);
+
+        var coverCache = new CoverCacheService(existingCovers);
+        File.WriteAllBytes(Path.Combine(existingCovers, "1"), [0x01]);
+        File.WriteAllBytes(Path.Combine(existingCovers, "2"), [0x01]);
+        File.WriteAllBytes(Path.Combine(existingCovers, "3"), [0x01]);
+
+        var restored = new LibraryService(existingCfgPath, coverCache).Restore();
+        Check(
+            restored.Count == 1
+                && restored[0].Id == "3"
+                && restored[0].FileName == "keep.wav",
+            "restore removes blocked formats and normalizes order",
+            562);
+        Check(
+            !File.Exists(Path.Combine(existingCovers, "1"))
+                && !File.Exists(Path.Combine(existingCovers, "2"))
+                && File.Exists(Path.Combine(existingCovers, "3")),
+            "restore removes cover cache for blocked formats",
+            568);
+        Check(
+            File.Exists(keep) && File.Exists(legacyOgg) && File.Exists(legacyOpus),
+            "restore does not delete source files",
+            572);
+        var existingCfg = File.ReadAllText(existingCfgPath);
+        Check(
+            existingCfg.Contains("track 3 0 0 ", StringComparison.Ordinal)
+                && !existingCfg.Contains("legacy.ogg", StringComparison.Ordinal)
+                && !existingCfg.Contains("legacy.opus", StringComparison.Ordinal),
+            "restore persists only supported format entries",
+            579);
     }
 
     private static void TestCoverCacheDelete(string root)

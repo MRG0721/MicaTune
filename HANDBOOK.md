@@ -73,8 +73,9 @@ MicaTune 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、
 - 支持通过确认对话框清空整个音乐库。
 - 不复制源音频文件，不删除源音频文件。
 - 启动时自动移除已经不存在的源文件。
+- 启动时移除不在当前硬性白名单中的曲目条目及对应封面缓存，但不删除源文件。
 
-当前支持的扩展名：
+当前硬性放行的扩展名：
 
 ```text
 .mp3
@@ -82,11 +83,11 @@ MicaTune 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、
 .wav
 .m4a
 .aac
-.ogg
-.opus
 ```
 
-实际能否解码由本机 Windows 媒体组件和系统编解码器决定。
+白名单依据 Microsoft Learn《Supported codecs》中 Windows 随附音频 codec/format 支持表：`.mp3` 对应 MPEG-3/MP3，`.flac` 对应 FLAC，`.wav` 对应 RIFF/WAV，`.m4a` 对应 MPEG-4 音频（AAC-LC/ALAC 等），`.aac` 对应 ADTS/AAC。应用不做运行时编解码器探测，也不依据设备额外安装的编解码器动态放行格式。
+
+`.ogg` 与 `.opus` 不在 Windows 随附音频格式支持表中，当前硬性禁用：文件选择器、文件夹扫描、拖放/新增和启动恢复都会拒绝或清理这些格式。即使在个别设备上安装额外编解码器后可以播放，当前版本也不会放行。实际文件仍可能因损坏、编码配置或本机媒体组件状态而触发 `MediaFailed`。
 
 ### 2.2 播放控制
 
@@ -401,7 +402,7 @@ MicaTune/
 | `SettingsPage.xaml` | 117 | 独立设置主页布局与外观/关于入口 |
 | `SettingsPage.xaml.cs` | 29 | 设置页导航请求事件 |
 | `PlayerViewModel.cs` | 883 | 音乐库/封面/主题/偏好协调，委托 `PlaybackEngine`，双文件持久化 |
-| `LibraryService.cs` | 587 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
+| `LibraryService.cs` | 586 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
 | `PlaybackService.cs` | 185 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配，UI 线程事件派发 |
 | `PlaybackStateService.cs` | 101 | 缓存播放状态 `cache/playback-states.cfg` 写前语义校验与事务读写 |
@@ -450,7 +451,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MicaTune.App.Config.Tests` | 2 文件 / 525 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、封面缓存删除与损坏文件保持 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 686 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除与损坏文件保持 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MicaTuneData/` 已在 `.gitignore` 中忽略。
 
@@ -1274,7 +1275,7 @@ controls.DisplayUpdater.Update();
 
 ## 10. 音乐库服务
 
-### 10.1 支持扩展名
+### 10.1 硬性放行扩展名
 
 `LibraryService.SupportedExtensions` 是唯一扩展名白名单，文件选择器和扫描器都依赖它：
 
@@ -1284,13 +1285,13 @@ controls.DisplayUpdater.Update();
     ".flac",
     ".wav",
     ".m4a",
-    ".aac",
-    ".ogg",
-    ".opus"
+    ".aac"
 ]
 ```
 
-比较不区分大小写。
+比较不区分大小写。白名单严格对应 Microsoft Learn《Supported codecs》列出的 Windows 随附音频格式；不进行运行时编解码器探测，也不因设备安装了额外编解码器而动态放行。
+
+`.ogg` 与 `.opus` 被硬性排除：新增文件、拖放和文件夹扫描不会接收；`Restore()` 会从现有 `library.cfg` 中移除对应条目、重排剩余 `position`、清理对应封面缓存并写回文件，但不删除源音频文件。
 
 ### 10.2 Root 与 Track 关系
 
@@ -2194,13 +2195,14 @@ artifacts/
 
 ### 17.3 增加支持格式
 
-修改 `LibraryService.SupportedExtensions`。
+只有 Microsoft Learn《Supported codecs》的 Windows 随附音频格式表中明确列出、且经过真实 `MediaPlayer` 播放验证的格式，才允许加入 `LibraryService.SupportedExtensions`。不根据本机额外安装的编解码器动态扩张白名单。
 
 受它影响的地方：
 
 - `FileOpenPicker` 过滤器自动增加。
 - 文件夹扫描白名单自动增加。
 - 拖放文件过滤自动使用新列表。
+- `Restore()` 会保留新增格式并清理不再受支持的既有条目及封面缓存。
 
 修改后应测试：
 
@@ -2208,6 +2210,7 @@ artifacts/
 - 时长是否可读。
 - 封面是否可读。
 - 损坏文件是否能触发 InfoBar。
+- 不支持格式在扫描、拖放、文件和文件夹添加中均被拒绝，旧条目在恢复时被清理且源文件保持不变。
 
 ### 17.4 修改持久化模型
 
@@ -2651,6 +2654,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - ZIP 只有一个顶层目录 `MicaTune-0.1.0-alpha.12-win-x64`，包含 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、两个原生 DLL、`MicaTune.pri`、页面/资源 XBF、自包含 .NET Runtime 与许可声明；无 PDB、`MicaTuneData`、`cache` 或 `userdata`。
 - 将 ZIP 解压到独立临时目录后启动真实窗口：关于页版本为 `0.1.0-alpha.12`，5 个 `MicaTune*` 模块全部从解压目录加载，其中两个原生 DLL 路径正确；窗口正常关闭，退出码 0，未创建便携目录回退数据，临时解压目录随后删除。
 
+### 18.29 音频格式硬性白名单纠偏
+
+- 依据 Microsoft Learn《Supported codecs》中 Windows 随附音频 codec/format 支持表，将 `LibraryService.SupportedExtensions` 固定为 `.mp3`、`.flac`、`.wav`、`.m4a`、`.aac`；不引入运行时编解码器探测或按设备能力动态放行。
+- `.ogg` 与 `.opus` 被硬性排除：文件夹扫描、文件添加与拖放过滤不会接收，扩展名比较不区分大小写。
+- 启动恢复时，旧 `library.cfg` 中已有的 `.ogg`/`.opus` 条目会被移除，剩余 `position` 重新规范为连续顺序，对应封面缓存被删除，源音频文件保持不变。
+- `MicaTune.App.Config.Tests` 扩展为 96 项，覆盖白名单精确匹配、文件夹扫描过滤、文件添加过滤、旧库条目清理、`position` 重排、封面缓存删除及源文件保留。
+- Debug x64 与 Release x64 完整解决方案构建通过；四套自动化测试在两种配置下全部通过（151 / 65 / 39 / 96）。本轮未重新执行真实窗口 UI Automation、真实 MP3/M4A/AAC 样本播放或便携打包。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2662,10 +2673,10 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 不读取同目录 `cover.jpg/folder.jpg`。
 - 已启用应用级封面缓存，移除/清空/失联清理会删除对应缓存；尚未实现与当前曲库无关的全目录孤儿扫描或源文件修改时间失效。
 - 封面缓存保存原始缩略图字节且文件名无扩展名，不保证所有系统缩略图提供程序返回相同图片格式。
-- 不保证所有 FLAC/OGG/M4A 文件的内嵌封面都能被系统缩略图提供程序识别。
+- 不保证所有 FLAC/M4A 文件的内嵌封面都能被系统缩略图提供程序识别。
 - 非当前且未打开过的曲目时长显示 `--:--`。
 - 不支持无间隙播放、淡入淡出、交叉淡化、均衡器、播放速度。
-- 不支持 CUE、APE、DSF、WMA 等格式。
+- 当前硬性白名单之外不支持 CUE、APE、DSF、WMA、Ogg、Opus 等格式；不探测本机额外安装的编解码器，也不随设备能力动态放行。
 - 不支持歌词页、专辑页、艺术家页。
 - 不支持手动拖拽重排队列。
 - 不支持托盘、关闭到托盘、全局快捷键。
@@ -3886,7 +3897,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 损坏或不支持版本的 CFG 回退默认状态且原文件不被覆盖；Native Storage 事务失败不留下半写入文件或临时文件。
 - [ ] 空音乐库首启正常。
 - [ ] 添加文件/文件夹/拖放正常。
-- [ ] WAV、FLAC、MP3/其他目标格式播放正常。
+- [ ] 白名单中的 WAV、FLAC、MP3、M4A、AAC 播放正常；Ogg、Opus 不进入新增曲库，并会从旧曲库条目与封面缓存中清理。
 - [ ] 自动切歌、上一首、下一首正常。
 - [ ] 搜索、清空、移除正常。
 - [ ] 重启恢复当前曲目、位置、音量、模式和主题。

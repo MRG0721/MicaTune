@@ -10,7 +10,9 @@
 （就是最基本的播放器功能，0.1.0-alpha.12 仍然是早期 MVP，早期开发阶段嘛...）
 0.1.0-alpha.12 在独立播放引擎与结构化应用数据基础上，完成了 C++20 配置/事务存储基础与运行时迁移；当前运行数据采用带 `version` 头的 CFG。Alpha 阶段不保证跨版本兼容，旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
 
-使用的是 MediaPlayer，故实际解码能力由本机 Windows 媒体组件决定。
+使用的是 MediaPlayer，实际解码仍由本机 Windows 媒体组件决定。当前只按 [Microsoft Learn《Supported codecs》](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs) 中 Windows 随附音频格式表硬性放行 `.mp3`、`.flac`、`.wav`、`.m4a` 和 `.aac`，不探测设备额外安装的编解码器，也不按设备能力动态放行其他格式。
+
+`.ogg` 和 `.opus` 不在该支持表中，当前会被新增导入与文件夹扫描拒绝；旧曲库中已有的对应条目会在启动恢复时移除，同时删除对应封面缓存，但不会删除源音频文件。
 
 ## 应用数据与缓存
 

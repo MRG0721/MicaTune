@@ -15,9 +15,7 @@ public sealed class LibraryService
         ".flac",
         ".wav",
         ".m4a",
-        ".aac",
-        ".ogg",
-        ".opus"
+        ".aac"
     ];
 
     private static readonly HashSet<string> _supportedExtensionSet =
@@ -81,7 +79,8 @@ public sealed class LibraryService
         {
             if (rootsById.TryGetValue(track.RootId, out var root)
                 && TryResolveTrackPath(root, track.RelativePath, out var fullPath)
-                && File.Exists(fullPath))
+                && File.Exists(fullPath)
+                && IsSupportedFile(fullPath))
             {
                 validTracks.Add(track);
             }
