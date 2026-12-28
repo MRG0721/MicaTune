@@ -25,6 +25,7 @@
     <EnableMsixTooling>false</EnableMsixTooling>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
@@ -50,6 +51,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MPlayer.Engine\MPlayer.Engine.csproj" />
+    <ProjectReference Include="..\MPlayer.Config.Native\MPlayer.Config.Native.vcxproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\MPlayer.Storage.Native\MPlayer.Storage.Native.vcxproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -93,6 +98,28 @@
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_WinUIProjectPublishXbfFiles)"
           DestinationFiles="@(_WinUIProjectPublishXbfFiles->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyNativePersistenceDependencies"
+          AfterTargets="Build">
+    <ItemGroup>
+      <_NativePersistenceDll Include="$(MSBuildProjectDirectory)\..\MPlayer.Config.Native\bin\$(Platform)\$(Configuration)\MPlayer.Config.Native.dll" />
+      <_NativePersistenceDll Include="$(MSBuildProjectDirectory)\..\MPlayer.Storage.Native\bin\$(Platform)\$(Configuration)\MPlayer.Storage.Native.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_NativePersistenceDll)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyNativePersistenceDependenciesToPublish"
+          AfterTargets="Publish">
+    <ItemGroup>
+      <_NativePersistencePublishDll Include="$(MSBuildProjectDirectory)\..\MPlayer.Config.Native\bin\$(Platform)\$(Configuration)\MPlayer.Config.Native.dll" />
+      <_NativePersistencePublishDll Include="$(MSBuildProjectDirectory)\..\MPlayer.Storage.Native\bin\$(Platform)\$(Configuration)\MPlayer.Storage.Native.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_NativePersistencePublishDll)"
+          DestinationFolder="$(PublishDir)"
           SkipUnchangedFiles="true" />
   </Target>
 

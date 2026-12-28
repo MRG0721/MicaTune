@@ -91,6 +91,8 @@ $requiredPaths = @(
     'MPlayer.exe'
     'MPlayer.dll'
     'MPlayer.Engine.dll'
+    'MPlayer.Config.Native.dll'
+    'MPlayer.Storage.Native.dll'
     'MPlayer.deps.json'
     'MPlayer.runtimeconfig.json'
     'coreclr.dll'

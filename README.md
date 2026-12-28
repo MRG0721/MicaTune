@@ -1,6 +1,6 @@
 # MPlayer
 
-一个使用纯 WinUI 3 / C# 实现的 Windows 11 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
+一个使用 WinUI 3 / C# 前端与 C++20 配置/存储原生模块实现的 Windows 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
 
 当前版本：`0.1.0-alpha.9`（早期开发阶段）。
 
@@ -8,7 +8,7 @@
 
 比较简陋，没什么高级功能，目前只有基础功能。
 （就是最基本的播放器功能，0.1.0-alpha.9 仍然是早期 MVP，早期开发阶段嘛...）
-0.1.0-alpha.9 进入独立播放引擎阶段，保持结构化的应用数据与封面缓存，不再兼容旧版根目录布局。
+0.1.0-alpha.9 在独立播放引擎与结构化应用数据基础上，新增了 C++20 配置/事务存储基础；当前运行数据采用带 `version` 头的 CFG，不再兼容旧版根目录布局。
 
 使用的是 MediaPlayer，故实际解码能力由本机 Windows 媒体组件决定。
 
@@ -20,16 +20,18 @@
 MPlayer/
 ├─ cache/
 │  ├─ mplayer.log
-│  ├─ playback-states.json
+│  ├─ playback-states.cfg
 │  └─ covers/
 └─ userdata/
    ├─ config/
-   │  └─ autoexec.json
+   │  └─ autoexec.cfg
    └─ playlists/
-      └─ library.json
+      └─ library.cfg
 ```
 
-`cache` 保存日志、播放状态缓存与按 TrackID 命名的封面缓存；`userdata` 保存用户偏好设置与音乐库。当前版本只读写该结构化目录，不再读取或迁移旧版根目录文件。移除歌曲或清空音乐库不会删除源音乐文件。
+`cache` 保存日志、播放状态缓存与按 TrackID 命名的封面缓存；`userdata` 保存用户偏好设置与音乐库。配置文件使用带 `version` 头的 UTF-8/LF CFG 格式，由 C++20 原生 Parser/Serializer 和事务存储模块持久化。
+
+已有结构化 JSON 文件的用户首次启动时会自动读取旧 JSON 并生成对应的 CFG 文件；迁移完成后以 CFG 为准，旧 JSON 保留但不再参与读写。当前版本不再读取或迁移旧版根目录文件。移除歌曲或清空音乐库不会删除源音乐文件。
 
 ## 便携版分发
 
@@ -41,7 +43,7 @@ MPlayer/
 - **处理器架构**：x64；当前版本不支持 x86 或 ARM64
 - **运行时**：自包含便携 ZIP 已内置 .NET 11 Runtime（x64），无需单独安装；直接运行框架依赖构建时需安装 Microsoft .NET 11 Runtime（x64）
 - **Windows App SDK Runtime**：无需单独安装，已随应用自包含分发
-- **图形外观**：Windows 11 提供完整的 Fluent / Mica 效果；Windows 10 使用系统降级外观
+- **图形外观**：Windows 11 提供完整的 Fluent / Mica 效果；Windows 10 上继续保留“透明效果”开关与纯色回退，实际背景材质由系统与 Windows App SDK 决定
 
 ## 许可证
 

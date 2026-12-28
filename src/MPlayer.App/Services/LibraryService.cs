@@ -25,18 +25,26 @@ public sealed class LibraryService
     private static readonly HashSet<string> _supportedExtensionSet =
         new(SupportedExtensions, StringComparer.OrdinalIgnoreCase);
 
-    private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _legacyJsonOptions =
+        new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
     };
 
     private readonly string _statePath;
+    private readonly string _legacyJsonPath;
     private LibraryState _state = new();
 
     public LibraryService()
+        : this(AppPaths.LibraryPath, AppPaths.LegacyLibraryPath)
     {
-        _statePath = AppPaths.LibraryPath;
-        if (!File.Exists(_statePath))
+    }
+
+    internal LibraryService(string statePath, string legacyJsonPath)
+    {
+        _statePath = statePath;
+        _legacyJsonPath = legacyJsonPath;
+        if (!File.Exists(_statePath) && !File.Exists(_legacyJsonPath))
         {
             SaveState();
         }
@@ -44,9 +52,12 @@ public sealed class LibraryService
 
     public IReadOnlyList<TrackData> Restore()
     {
-        var stateFileExisted = File.Exists(_statePath);
-        _state = LoadState();
-        var changed = !stateFileExisted;
+        var cfgExisted = File.Exists(_statePath);
+        var legacyJsonExisted = File.Exists(_legacyJsonPath);
+        var (loadedState, migrationNeeded) = LoadState();
+        _state = loadedState;
+        var changed = !cfgExisted && !legacyJsonExisted;
+        changed |= migrationNeeded;
         var validRoots = new List<LibraryRoot>();
 
         foreach (var root in _state.Roots)
@@ -376,35 +387,98 @@ public sealed class LibraryService
         return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
     }
 
-    private LibraryState LoadState()
+    private (LibraryState State, bool MigrationNeeded) LoadState()
     {
-        try
+        if (File.Exists(_statePath))
         {
-            if (!File.Exists(_statePath))
+            if (!ConfigFileTransaction.TryReadDocument(
+                _statePath,
+                out var document,
+                out _,
+                out var readError))
             {
-                return new LibraryState();
+                LogFailure("Failed to read library state.", readError);
+                return (new LibraryState(), false);
             }
 
-            var json = File.ReadAllText(_statePath);
-            return JsonSerializer.Deserialize<LibraryState>(json, _jsonOptions)
-                ?? new LibraryState();
+            if (!LibraryConfigMapper.TryMap(
+                document,
+                out var mappedState,
+                out var mapError))
+            {
+                LogFailure("Failed to map library state.", mapError);
+                return (new LibraryState(), false);
+            }
+
+            return (mappedState, false);
         }
-        catch
+
+        if (!File.Exists(_legacyJsonPath))
         {
-            return new LibraryState();
+            return (new LibraryState(), false);
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_legacyJsonPath);
+            var legacyState = JsonSerializer.Deserialize<LibraryState>(
+                json,
+                _legacyJsonOptions);
+            if (legacyState is null)
+            {
+                return (new LibraryState(), false);
+            }
+
+            legacyState.Roots ??= [];
+            legacyState.Tracks ??= [];
+            var migrationDocument = LibraryConfigMapper.ToDocument(legacyState);
+            if (!LibraryConfigMapper.TryMap(
+                migrationDocument,
+                out var normalizedState,
+                out var mapError))
+            {
+                LogFailure(
+                    "Failed to validate legacy library state.",
+                    mapError);
+                return (new LibraryState(), false);
+            }
+
+            return (normalizedState, true);
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error("Failed to read legacy library state.", exception);
+            return (new LibraryState(), false);
         }
     }
 
     private void SaveState()
     {
-        var directory = Path.GetDirectoryName(_statePath);
-        if (!string.IsNullOrWhiteSpace(directory))
+        try
         {
-            Directory.CreateDirectory(directory);
-        }
+            var directory = Path.GetDirectoryName(_statePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
 
-        var temporaryPath = _statePath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(_state, _jsonOptions));
-        File.Move(temporaryPath, _statePath, true);
+            var document = LibraryConfigMapper.ToDocument(_state);
+            if (!ConfigFileTransaction.TryWriteDocument(
+                _statePath,
+                document,
+                out var error))
+            {
+                LogFailure("Failed to save library state.", error);
+            }
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error("Failed to save library state.", exception);
+        }
+    }
+
+    private static void LogFailure(string message, string error)
+    {
+        AppLog.Error(message, new InvalidOperationException(error));
     }
 }

@@ -17,17 +17,26 @@ public static class AppPaths
     public static string LogPath => Path.Combine(CacheDirectory, "mplayer.log");
 
     public static string PlaybackStatesPath =>
+        Path.Combine(CacheDirectory, "playback-states.cfg");
+
+    public static string LegacyPlaybackStatesPath =>
         Path.Combine(CacheDirectory, "playback-states.json");
 
     public static string UserDataDirectory => Path.Combine(DataDirectory, "userdata");
 
     public static string ConfigDirectory => Path.Combine(UserDataDirectory, "config");
 
-    public static string AutoExecPath => Path.Combine(ConfigDirectory, "autoexec.json");
+    public static string AutoExecPath => Path.Combine(ConfigDirectory, "autoexec.cfg");
+
+    public static string LegacyAutoExecPath =>
+        Path.Combine(ConfigDirectory, "autoexec.json");
 
     public static string PlaylistsDirectory => Path.Combine(UserDataDirectory, "playlists");
 
-    public static string LibraryPath => Path.Combine(PlaylistsDirectory, "library.json");
+    public static string LibraryPath => Path.Combine(PlaylistsDirectory, "library.cfg");
+
+    public static string LegacyLibraryPath =>
+        Path.Combine(PlaylistsDirectory, "library.json");
 
     private static string ResolveDataDirectory()
     {
