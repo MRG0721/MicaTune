@@ -15,11 +15,8 @@ namespace MicaTune.Views;
 public sealed partial class LicensesPage : UserControl
 {
     private const double LicenseDocumentSlideDistance = 20;
-    private const double LicenseDocumentTransitionDurationMilliseconds = 350;
-    private const double MotionEasingExponent = 10;
 
     private readonly UISettings _uiSettings;
-    private Storyboard? _licenseDocumentStoryboard;
 
     public LicensesPage()
     {
@@ -39,13 +36,10 @@ public sealed partial class LicensesPage : UserControl
             LicenseList.SelectedIndex = 0;
         }
 
-        UpdateLicenseDocument(animate: false);
-    }
-
-    public void StopAndResetDocumentTransition()
-    {
-        StopLicenseDocumentTransition();
-        ResetLicenseDocumentContent();
+        if (LicenseDocumentContent.Content is null)
+        {
+            UpdateLicenseDocument(animate: false);
+        }
     }
 
     private void LicensesPage_Loaded(object sender, RoutedEventArgs e)
@@ -66,7 +60,8 @@ public sealed partial class LicensesPage : UserControl
         object sender,
         SelectionChangedEventArgs e)
     {
-        UpdateLicenseDocument(animate: Visibility == Visibility.Visible);
+        UpdateLicenseDocument(
+            animate: LicenseDocumentViewport.IsLoaded && AnimationsEnabled());
     }
 
     private void LicensesBody_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -88,86 +83,29 @@ public sealed partial class LicensesPage : UserControl
             return;
         }
 
-        LicenseDocumentTitle.Text = $"{document.Title} · {document.Subtitle}";
+        var title = $"{document.Title} · {document.Subtitle}";
+        string text;
         try
         {
-            LicenseText.Text = LicenseRegistry.LoadText(document);
+            text = LicenseRegistry.LoadText(document);
         }
         catch (Exception exception)
         {
             AppLog.Error($"Unable to load embedded license: {document.Id}", exception);
-            LicenseText.Text = "无法加载该内嵌许可证文档。";
+            text = "无法加载该内嵌许可证文档。";
         }
 
-        if (animate && AnimationsEnabled())
+        var transitions = new TransitionCollection();
+        if (animate)
         {
-            PlayLicenseDocumentTransition();
-        }
-        else
-        {
-            StopAndResetDocumentTransition();
-        }
-    }
-
-    private void PlayLicenseDocumentTransition()
-    {
-        StopLicenseDocumentTransition();
-
-        var transform = EnsureTranslateTransform(LicenseDocumentContent);
-        transform.X = 0;
-        transform.Y = LicenseDocumentSlideDistance;
-
-        var storyboard = new Storyboard();
-        var animation = new DoubleAnimation
-        {
-            From = LicenseDocumentSlideDistance,
-            To = 0,
-            Duration = new Duration(
-                TimeSpan.FromMilliseconds(
-                    LicenseDocumentTransitionDurationMilliseconds)),
-            EasingFunction = new ExponentialEase
+            transitions.Add(new ContentThemeTransition
             {
-                Exponent = MotionEasingExponent,
-                EasingMode = EasingMode.EaseOut
-            }
-        };
-        Storyboard.SetTarget(animation, transform);
-        Storyboard.SetTargetProperty(animation, nameof(TranslateTransform.Y));
-        storyboard.Children.Add(animation);
-
-        storyboard.Completed += (_, _) =>
-        {
-            if (!ReferenceEquals(_licenseDocumentStoryboard, storyboard))
-            {
-                return;
-            }
-
-            ResetLicenseDocumentContent();
-            storyboard.Stop();
-            _licenseDocumentStoryboard = null;
-        };
-
-        _licenseDocumentStoryboard = storyboard;
-        storyboard.Begin();
-    }
-
-    private void StopLicenseDocumentTransition()
-    {
-        if (_licenseDocumentStoryboard is null)
-        {
-            return;
+                VerticalOffset = LicenseDocumentSlideDistance
+            });
         }
 
-        _licenseDocumentStoryboard.Stop();
-        _licenseDocumentStoryboard = null;
-    }
-
-    private void ResetLicenseDocumentContent()
-    {
-        var transform = EnsureTranslateTransform(LicenseDocumentContent);
-        transform.X = 0;
-        transform.Y = 0;
-        LicenseDocumentContent.Opacity = 1;
+        LicenseDocumentContent.ContentTransitions = transitions;
+        LicenseDocumentContent.Content = new LicenseDocumentView(title, text);
     }
 
     private bool AnimationsEnabled()
@@ -180,18 +118,6 @@ public sealed partial class LicensesPage : UserControl
         {
             return true;
         }
-    }
-
-    private static TranslateTransform EnsureTranslateTransform(FrameworkElement element)
-    {
-        if (element.RenderTransform is TranslateTransform transform)
-        {
-            return transform;
-        }
-
-        transform = new TranslateTransform();
-        element.RenderTransform = transform;
-        return transform;
     }
 
     private static void UpdateClip(UIElement element, double width, double height)

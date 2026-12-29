@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
-> 文档基准日期：2026-12-29
-> 适用版本：`0.1.0-alpha.14`（早期开发阶段）
+> 文档基准日期：2026-12-30
+> 适用版本：`0.1.0-alpha.15`（早期开发阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -164,7 +164,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-alpha.14 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-alpha.15 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -234,7 +234,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-alpha.14</Version>
+<Version>0.1.0-alpha.15</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -263,7 +263,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 64 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
+当前包含 65 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -309,6 +309,7 @@ MicaTune/
    │  │  ├─ ConfigDiagnostic.cs
    │  │  ├─ ConfigDocument.cs
    │  │  ├─ LicenseDocument.cs
+   │  │  ├─ LicenseDocumentView.cs
    │  │  ├─ LibraryRoot.cs
    │  │  ├─ LibraryState.cs
    │  │  ├─ TrackEntry.cs
@@ -391,24 +392,24 @@ MicaTune/
 | `RepeatMode.cs` | 11 | 引擎循环模式枚举 |
 | `TrackData.cs` | 13 | 引擎运行时曲目数据模型 |
 | `app.manifest` | 21 | PerMonitorV2 DPI 与长路径感知 |
-| `MainWindow.xaml` | 217 | 主窗口壳层、导航/页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
-| `MainWindow.xaml.cs` | 1168 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面导航和转场、独立控件事件协调、条件水印挂载 |
+| `MainWindow.xaml` | 206 | 主窗口壳层、导航/`ContentControl` 页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
+| `MainWindow.xaml.cs` | 1034 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、条件水印挂载 |
 | `PlayerBar.xaml` | 218 | 底部播放栏、曲目信息、播放控制、进度和音量控件 |
 | `PlayerBar.xaml.cs` | 199 | 播放栏状态同步、交互事件、滑块与音量滚轮逻辑 |
 | `WatermarkOverlay.xaml` | 34 | 水印叠加层视觉样式与倾斜画布 |
 | `WatermarkOverlay.xaml.cs` | 91 | 水印挂载、重复排布、窗口尺寸响应与裁剪 |
 | `ControlStyles.xaml` | 85 | 应用级共享按钮、切换按钮与歌曲列表项样式 |
-| `AboutPage.xaml` | 174 | 独立关于页布局、版本信息和外部入口 |
+| `AboutPage.xaml` | 173 | 独立关于页布局、版本信息和外部入口 |
 | `AboutPage.xaml.cs` | 74 | 版本显示、返回/许可导航事件与 GitHub 外链 |
-| `AppearancePage.xaml` | 220 | 独立外观页的模式、透明效果与主题色布局 |
+| `AppearancePage.xaml` | 219 | 独立外观页的模式、透明效果与主题色布局 |
 | `AppearancePage.xaml.cs` | 150 | 外观状态同步、选项管理、系统色块和交互事件 |
 | `LibraryPage.xaml` | 373 | 独立音乐库页布局、搜索、概览、列表与空状态 |
 | `LibraryPage.xaml.cs` | 162 | 音乐库状态同步、搜索/选择/移除/清空/打开请求事件 |
-| `LicensesPage.xaml` | 129 | 独立许可页列表与文档查看布局 |
-| `LicensesPage.xaml.cs` | 206 | 许可条目加载、文档选择/转场与视口裁剪 |
-| `NowPlayingPage.xaml` | 138 | 独立正在播放页布局 |
+| `LicensesPage.xaml` | 136 | 独立许可页列表与 `DataTemplate` 文档查看布局 |
+| `LicensesPage.xaml.cs` | 132 | 许可条目加载、文档内容替换、`ContentThemeTransition` 与视口裁剪 |
+| `NowPlayingPage.xaml` | 137 | 独立正在播放页布局 |
 | `NowPlayingPage.xaml.cs` | 62 | 当前曲目内容同步与紧凑高度布局 |
-| `SettingsPage.xaml` | 117 | 独立设置主页布局与外观/关于入口 |
+| `SettingsPage.xaml` | 116 | 独立设置主页布局与外观/关于入口 |
 | `SettingsPage.xaml.cs` | 29 | 设置页导航请求事件 |
 | `AppearanceState.cs` | 76 | 外观模式、透明效果偏好、强调色规范化与偏好快照写入 |
 | `CoverScheduler.cs` | 252 | 封面缓存读取、Shell 缩略图回退、并发门控、按曲目取消与完成通知 |
@@ -425,6 +426,7 @@ MicaTune/
 | `AppLog.cs` | 48 | 轻量文本日志，写入 `cache/micatune.log` |
 | `TrackItem.cs` | 121 | 列表项、`TrackData` 引用、首字母、时长文本、内存封面属性 |
 | `LicenseDocument.cs` | 15 | 许可文档注册模型 |
+| `LicenseDocumentView.cs` | 6 | 许可标题与正文的临时展示模型 |
 | `AppPlaybackState.cs` | 11 | 缓存播放状态模型（当前曲目、位置） |
 | `AppPreferences.cs` | 32 | 用户偏好设置模型与音量滚轮步长默认/范围常量 |
 | `AppThemeMode.cs` | 11 | 外观模式枚举 |
@@ -624,7 +626,7 @@ CFG 缺失时服务直接静默写入当前版本的默认 CFG；旧结构化 JS
 
 `MainWindow.Closed`：
 
-1. 取消订阅 `UISettings` 事件并停止正在运行的页面/许可 Storyboard。
+1. 取消订阅 `UISettings` 事件。
 2. 调用 `ViewModel.SaveState()`，分别事务写入 `cache/playback-states.cfg` 与 `userdata/config/autoexec.cfg`。
 3. 调用 `ViewModel.Dispose()`：
    - 取消 `CoverScheduler` 的封面任务。
@@ -930,7 +932,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-alpha.14` 信息版本和早期开发阶段标识。
+- MicaTune、产品说明、`0.1.0-alpha.15` 信息版本和早期开发阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -961,18 +963,26 @@ PaneFooter：
 
 ### 7.13 页面与许可内容转场
 
-页面切换使用与 Windows 设置一致的滑动进入逻辑，方向描述的是新内容的实际运动方向：
+当前实现采用 WinUI 内建 `ContentThemeTransition`，不再使用自定义 Storyboard。
 
-- 主选项卡（音乐库、正在播放、设置）：向上滑入，`Y +140 → 0`，时长 350ms。
-- 设置进入外观/关于、关于进入开放源代码许可：向左滑入，`X +160 → 0`，时长 400ms。
-- 外观/关于返回设置、开放源代码许可返回关于：向右滑入，`X -160 → 0`，时长 400ms。
-- 许可列表切换任意项目：左侧常驻列表与右侧卡片容器不动，仅 `LicenseDocumentContent` 向上滑入，`Y +20 → 0`，时长 350ms。
+- `MainWindow.xaml` 的 `PageHost` 是 `ContentControl`；六个页面对象由 `MainWindow.xaml.cs` 创建并长期持有，通过设置 `PageHost.Content` 切换。
+- 页面切换前由 `MainWindow` 创建新的 `TransitionCollection`，其中只包含一个 `ContentThemeTransition`：
+  - 主选项卡（音乐库、正在播放、设置）：`VerticalOffset = +140`。
+  - 设置进入外观/关于、关于进入开放源代码许可：`HorizontalOffset = +160`。
+  - 外观/关于返回设置、开放源代码许可返回关于：`HorizontalOffset = -160`。
+- 方向枚举 `PageTransitionKind` 直接使用 `FromBottom / FromLeft / FromRight`，表示新内容进入的起始方向；实际偏移与内容切换由 `CreatePageTransitions` 和 `PageHost.Content` 驱动。
+- WinUI 负责时长、缓动、透明度和退出内容行为。`ContentThemeTransition` 不公开 duration、easing 或 speed 属性，因此当前过渡速率不可调整；应用只控制位移距离和是否启用。
+- 系统关闭动画效果（`UISettings.AnimationsEnabled=false`）时，`MainWindow` 为 `PageHost` 设置空 `TransitionCollection`，直接显示目标内容。
+- `PageHost`、`LicensesBody` 和 `LicenseDocumentViewport` 继续按实际尺寸裁切；页面注册在代码中完成，不再依赖 XAML 中六个同级页面和 `Visibility="Collapsed"`。
 
-页面转场在点击后立即启动，不添加人为延迟，也不对进入页面做透明度淡入；新页面以完整不透明度直接进入。所有滑动统一使用 `ExponentialEase/EaseOut`、`Exponent=10`，该参数由本机 Windows 11 设置转场的逐帧位移拟合得到：设置会在页面准备完成后显示约 350ms 的纵向或约 400ms 的横向强减速滑动，新页本身保持全不透明；其约 150–330ms 的准备等待取决于子页构建耗时，不属于固定动画时长。`PageHost`、`LicensesBody` 和 `LicenseDocumentViewport` 按实际尺寸裁切，避免过渡内容溢出内容区或卡片。每个 Storyboard 在完成或页面切出时都会显式调用 `Stop()`，随后重置基础属性，避免 `FillBehavior.HoldEnd` 在后续进入时持续占用 `Opacity`/`TranslateTransform`；系统关闭动画效果（`UISettings.AnimationsEnabled=false`）时跳过转场并直接显示目标页面。
+许可页使用 `LicenseDocumentView` 作为标题与正文的临时展示模型：
 
-以上方向、位移、时长、缓动、全不透明进入、无固定延迟、前台单页挂载、Storyboard 停止和裁切要求作为强制规范。
+- `LicenseDocumentContent` 是 `ContentControl`，其 `ContentTemplate` 包含标题文本和正文 `TextBox`。
+- 切换许可文档时，`LicensesPage` 为该文档创建新的 `LicenseDocumentView` 并替换 `Content`，同时设置 `ContentThemeTransition.VerticalOffset = +20`。
+- 初次进入许可页时使用空过渡，避免与页面级转场叠加；后续在页面可见时切换文档才播放内容转场。
+- 许可文档切换同样受 `UISettings.AnimationsEnabled` 控制；列表容器和右侧卡片保持不动，只有文档内容区域播放内建过渡。
 
-`PageHost.Children` 在任意时刻只挂载当前前台页面。切出页面会先停止关联动画、复位透明度和位移、设为 `Collapsed`，再从 `PageHost` 中移除，使其退出布局、渲染、命中测试和无障碍树；再次进入时先写入起始偏移，再重新挂载并启动转场，避免首帧闪出终态。页面对象仍由 `MainWindow.xaml` 中的 `x:Name` 字段持有，移除可视化树释放的是页面布局与合成资源，而不是销毁托管页面对象本身。许可内容转场由 `LicensesPage` 自己停止、复位并在页面重新显示时重建；所有页面和播放栏均为独立控件。
+长期可选的方案 B 是迁移到 `Frame + NavigationThemeTransition`，使用 `SlideNavigationTransitionInfo` 或 `DrillInNavigationTransitionInfo` 管理页面级导航。该方案尚未实现，也不属于当前页面宿主结构；当前代码仅保留 `PageTransitionKind` 和 `CreatePageTransitions` 作为独立导航动效边界。
 
 ---
 
@@ -2028,6 +2038,15 @@ record TrackData(
 
 运行时 `TrackData` 和 `TrackItem` 继续使用十进制字符串形式传递 ID，以避免无必要地改动播放引擎与 UI 契约；持久化领域模型和 CFG 使用 `ulong`。
 
+`LicenseDocumentView`：
+
+```csharp
+record LicenseDocumentView(string Title, string Text)
+```
+
+- 仅作为许可页 `ContentControl` 的临时展示内容；切换文档时创建新实例以触发 `ContentThemeTransition`。
+- 正文加载失败时使用页面提供的错误文本，不改变持久化或许可注册表。
+
 `UserNotification`：
 
 ```csharp
@@ -2192,7 +2211,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.14` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.15` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2211,10 +2230,10 @@ artifacts/
 - 独立设置页：`Views/SettingsPage.xaml(.cs)`
 - 独立外观页与外观选项状态：`Views/AppearancePage.xaml(.cs)`
 - 独立关于页：`Views/AboutPage.xaml(.cs)`
-- 独立许可页与许可内容转场：`Views/LicensesPage.xaml(.cs)`
+- 独立许可页与许可内容转场：`Views/LicensesPage.xaml(.cs)`、`Models/LicenseDocumentView.cs`
 - 共享控件样式：`Resources/ControlStyles.xaml`（由 `App.xaml` 合并）
 - 主题色条目与色板模型：`Models/AccentColorOption.cs`、`Models/AccentColorPalette.cs`
-- 页面级转场：`MainWindow.xaml.cs`；许可内容转场：`Views/LicensesPage.xaml.cs`；规则见 7.13 页面与许可内容转场
+- 页面级转场：`MainWindow.xaml.cs` 的 `PageHost`/`ContentThemeTransition`；许可内容转场：`Views/LicensesPage.xaml.cs`；规则见 7.13 页面与许可内容转场
 - 水印样式与排布：`Controls/WatermarkOverlay.xaml(.cs)`；不要在 `MainWindow` 内复制水印常量或样式
 - 水印构建开关：`MicaTune.App.csproj` 的 `Version` 预发布检测、`EnableWatermark` 显式覆盖、`WATERMARK_ENABLED` 及 `Page`/`Compile Remove` 规则
 - 状态与业务：`ViewModels/*.cs`；`PlayerViewModel.cs` 保留 UI 门面和跨组件编排
@@ -2404,12 +2423,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-alpha.14` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-alpha.15` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-alpha.14` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-alpha.15` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-alpha.14` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-alpha.15` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2521,6 +2540,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `0.1.0-alpha.2` 便携 ZIP 与校验文件当时保留在 `artifacts/` 供历史版本使用；当前工作区已清理生成产物，可按需要重新运行打包脚本生成。
 
 ### 18.12 GUI 转场动画
+
+> 本节记录 `v0.1.0-alpha.2` 时期的旧自定义 Storyboard 方案；该方案已由方向 A 与 D-024 取代。当前实现规则见 7.13 和 18.34。
 
 - 本机 Windows 设置基准采集（屏幕 DPI 120，即 125%）：纵向转场从终态下方约 `175px / 140 DIP` 起滑，约 350ms；横向转场偏移约 `200px / 160 DIP`，约 400ms；位移曲线均符合 `ExponentialEase/EaseOut`、`Exponent≈10`，衰减时间常数分别约 34ms 与 40ms。
 - Windows 设置的进入页面在首次可见时已保持全不透明；淡出的是旧页。观测到的 150–330ms 起始等待随页面构建量变化，属于页面准备耗时，不作为 MicaTune 的固定延迟。
@@ -2753,6 +2774,17 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-alpha.14`；App 输出包含 `Controls\WatermarkOverlay.xbf`，程序集包含 `WatermarkOverlay` 与四个新职责组件类型。
 - 本轮为结构重构，未重新生成便携发布包，也未修改播放引擎、原生配置/存储模块或 UI 布局；未执行真实窗口 UI Automation，以避免写入本机真实 `%LocalAppData%\MicaTune` 数据。
 
+### 18.34 `v0.1.0-alpha.15` WinUI 内建 `ContentThemeTransition` 动效调整
+
+- `MainWindow` 的 `PageHost` 从 `Grid` 改为 `ContentControl`；六个页面由代码创建并持有，不再在 XAML 中作为同级子节点声明。
+- 页面级切换改用 `ContentThemeTransition`，保留 140 DIP 纵向、160 DIP 横向偏移和进入/返回方向；许可文档内容改用 `ContentThemeTransition.VerticalOffset = +20`，通过替换 `LicenseDocumentView` 内容触发。
+- 删除 `MainWindow` 与 `LicensesPage` 中全部自定义 Storyboard、`DoubleAnimation`、`ExponentialEase`、`TranslateTransform`、`HoldEnd` 停止/复位以及 `PageHost.Children` 手动挂载代码。
+- `ContentThemeTransition` 的时长、缓动、透明度和速度由 WinUI 内部管理，公开 API 不提供调参入口；当前应用只控制偏移、方向与是否启用。
+- 隔离数据目录下的真实窗口 UI Automation 走通音乐库、正在播放、设置、外观、关于、许可及返回路径。许可文档切换的截帧分析确认内容向上移动并逐渐显现（文本顶部约 `y=179 → 177 → 175 → 173`）。
+- 应用与 Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-alpha.15`；Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-alpha.15`。
+- Debug/Release 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 234）。
+- 长期可选的方案 B（`Frame + NavigationThemeTransition + SlideNavigationTransitionInfo`）未实现；当前仅在代码结构上保留独立的 `PageTransitionKind` 和 `CreatePageTransitions` 边界，未来若方案 A 不足可再评估。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2978,7 +3010,9 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 手动主题色必须同时影响按钮、导航指示、开关和滑块，原地更新活跃主题画刷最直接。
 - 提示框位于内容之上，半透明背景会与页面文字和颜色叠加，降低可读性。
 
-### D-014：以 Windows 设置实测曲线作为强制动效基线
+### D-014：以 Windows 设置实测曲线作为强制动效基线（已由 D-024 取代）
+
+> 本决策记录 `v0.1.0-alpha.2` 的自定义 Storyboard 方案，当前实现已改用 D-024 的 WinUI 内建过渡；下文仅作为历史依据保留。
 
 结论：
 
@@ -3412,6 +3446,24 @@ C# 映射层负责语义层问题：
 - 减少第三方依赖面、许可证与升级维护成本，保持 0.x 全 C++20 模块边界清晰。
 - 统一 Debug/Release 运行库配置，避免测试程序与生产模块混用 `/MD` 和 `/MT`。
 
+### D-024：页面与许可内容使用 WinUI 内建 `ContentThemeTransition`
+
+结论：
+
+- `MainWindow` 的 `PageHost` 使用 `ContentControl`，页面对象由代码创建并持有；不再通过 XAML 中六个同级页面和 `PageHost.Children` 手动切换。
+- 页面切换使用 `ContentThemeTransition`，保留方向对应的起始偏移（主页面 `+140` 垂直、进入子页 `+160` 水平、返回 `-160` 水平）。
+- 许可文档切换使用独立的 `ContentControl`、`LicenseDocumentView` 和 `ContentThemeTransition.VerticalOffset = +20`；初次进入许可页不播放该内容动画。
+- 页面和许可文档切换都不再使用自定义 `Storyboard`、`DoubleAnimation`、`ExponentialEase` 或 `TranslateTransform`。
+- 时长、缓动、透明度和速度由 WinUI 内部决定；当前公开 API 不提供这些参数的调节入口。应用只控制偏移方向与是否启用。
+- 系统关闭动画时通过 `UISettings.AnimationsEnabled` 使用空 `TransitionCollection`，直接显示目标内容。
+- `Frame + NavigationThemeTransition + SlideNavigationTransitionInfo/DrillInNavigationTransitionInfo` 作为未来可选的方案 B 保留，不在当前实现中。
+
+原因：
+
+- 使用平台内建过渡可以删除大量 Storyboard 生命周期、HoldEnd 清理和 Transform 复位代码，降低重复进入时残留状态的风险。
+- 当前目标优先采用标准 WinUI 动效行为，不再要求逐帧复刻旧 Windows 设置采样曲线。
+- 方案 A 不满足时再评估 Frame 导航，但不应为了未来方案 B 在当前代码中同时维护两套页面宿主逻辑。
+
 ---
 
 ## 21. 演进历史
@@ -3649,6 +3701,18 @@ C# 映射层负责语义层问题：
 - `MicaTune.App.Config.Tests` 新增库集合/搜索和外观状态检查，总计 122 项。
 - 应用与 Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-alpha.14`；Debug/Release 全量构建与五套测试通过。
 
+### 阶段二十二：v0.1.0-alpha.15 WinUI 内建页面转场
+
+实现：
+
+- `PageHost` 从 `Grid` 改为 `ContentControl`，六个页面由 `MainWindow` 代码实例化并持有，通过 `PageHost.Content` 切换。
+- 页面级切换使用 `ContentThemeTransition`，保留主页面纵向 `+140`、进入子页横向 `+160`、返回横向 `-160` 的方向偏移。
+- 许可文档切换使用独立 `ContentControl`、`LicenseDocumentView` 和 `ContentThemeTransition.VerticalOffset = +20`，恢复向上滑入。
+- 删除 `MainWindow.xaml.cs` 与 `LicensesPage.xaml.cs` 中的自定义 Storyboard、`DoubleAnimation`、`ExponentialEase`、`TranslateTransform`、HoldEnd 清理和手动 Children 管理代码。
+- 明确 `ContentThemeTransition` 不公开时长、缓动或速度调参；系统动画关闭时使用空过渡。
+- 方案 B（Frame 导航与 `SlideNavigationTransitionInfo`/`DrillInNavigationTransitionInfo`）不实现，仅作为未来可选方向保留在 `PageTransitionKind`/`CreatePageTransitions` 的独立性边界之后。
+- 在隔离数据目录下验证真实窗口完整导航路径和许可内容向上动画；应用与 Engine 版本、关于页、README、HANDBOOK 同步到 `0.1.0-alpha.15`。
+
 ---
 
 ## 22. 常见问题
@@ -3749,9 +3813,9 @@ userdata\playlists\library.cfg
 
 不会。它只在 MicaTune 进程内覆盖当前主题的强调色画刷并持久化；选择“跟随系统”会恢复 Windows 当前强调色。
 
-### Q19：为什么页面切出后不是只隐藏，而是从 `PageHost.Children` 移除？
+### Q19：为什么页面切换不再通过 `PageHost.Children` 手动挂载？
 
-移除页面会释放布局、渲染、命中测试和无障碍树，只保留当前前台页面。切出时同时显式 `Stop()` 旧 Storyboard，避免 `HoldEnd` 影响下次进入；再次进入时再挂载并播放转场。
+`PageHost` 当前是 `ContentControl`，通过设置 `Content` 切换页面；未选中的页面不再进入当前内容视觉树，页面对象仍由 `MainWindow` 的私有属性持有以便复用。切换由 WinUI `ContentThemeTransition` 管理，不再需要手动停止 Storyboard 或复位 `TranslateTransform`。
 
 ### Q20：为什么右下角信息提示框不再半透明？
 
@@ -3781,7 +3845,7 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前 `0.1.0-alpha.14` 已完成 `PlayerViewModel` 职责拆分；下一项工作及其优先级不由本条长期路线自动推定。
+当前 `0.1.0-alpha.15` 已完成 WinUI 内建页面与许可内容转场；下一项工作及其优先级不由本条长期路线自动推定。
 
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 
@@ -3833,7 +3897,7 @@ volume_wheel_step_percent 5
 
 ### 长期路线内的候选工程任务
 
-以下任务用于说明最终迁移仍需考虑哪些能力，不代表它们在 `0.1.0-alpha.14` 之后立即实施：
+以下任务用于说明最终迁移仍需考虑哪些能力，不代表它们在 `0.1.0-alpha.15` 之后立即实施：
 
 - C++/WinRT WinUI 3 最小验证工程已完成：确认 `/MT`、XAML/XBF/PRI、`x:Bind`、异步事件、自包含复制启动和 UI Automation 均可行；后续正式前端迁移沿用该工程配置与 `DispatcherQueue` 回 UI 线程约束。
 - 当前 C# `PlaybackEngine` 已由 `MicaTune.Engine.Tests` 的假 `IPlaybackBackend` 基线覆盖；后续把这些用例移植到 C++20 引擎测试，确保重写行为等价后再删除 C# 实现。
@@ -4000,7 +4064,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改独立许可页与许可内容加载 | `src/MicaTune.App/Views/LicensesPage.xaml(.cs)` |
 | 改共享控件样式 | `src/MicaTune.App/Resources/ControlStyles.xaml` |
 | 改页面级转场 | `src/MicaTune.App/MainWindow.xaml.cs` 另见 7.13 页面与许可内容转场 |
-| 改许可内容转场 | `src/MicaTune.App/Views/LicensesPage.xaml.cs` 另见 7.13 页面与许可内容转场 |
+| 改许可内容转场 | `src/MicaTune.App/Views/LicensesPage.xaml(.cs)` + `Models/LicenseDocumentView.cs` 另见 7.13 页面与许可内容转场 |
 | 改主题色预设/颜色解析 | `src/MicaTune.App/Models/AccentColorPalette.cs` |
 | 改外观模式/透明效果/强调色的应用 | `MainWindow.xaml(.cs)` + `Views/AppearancePage.xaml(.cs)` + `ViewModels/AppearanceState.cs` + `ViewModels/PlaybackCoordinator.cs` + `ViewModels/PlayerViewModel.cs` + `AppPreferences.cs` + `PreferencesService.cs` |
 | 改右下角 InfoBar 样式 | `src/MicaTune.App/MainWindow.xaml` |
@@ -4056,7 +4120,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 搜索框保持当前标准 `AutoSuggestBox`。
 - [ ] “设置”为主选项卡，“设置 → 外观/关于”层级与方向正确；设置层级侧栏无残留选中条。
 - [ ] “设置 → 外观”的模式三项、系统透明效果门控、跟随系统与 36 个预设主题色均正常，并能跨重启恢复。
-- [ ] 页面转场符合 7.13 页面与许可内容转场 提及的 350/400ms、140/160 DIP、`ExponentialEase Exponent=10`、无淡入/无延迟规则，切出页面从 `PageHost.Children` 卸载。
+- [ ] 页面转场符合 7.13：`PageHost` 使用 `ContentControl` 和 `ContentThemeTransition`，偏移为 140/160/20 DIP；未重新引入 Storyboard 或 `TranslateTransform`；系统关闭动画时不播放；方案 B 未实现。
 - [ ] 修改或调整后的右下角 Informational 提示框保持不透明主题背景。
 - [ ] 当前预发布版本（alpha/beta/rc）在 Debug 与 Release 构建中均包含并显示水印，且不拦截界面操作。
 - [ ] 稳定版本在 Debug 与 Release 构建中均不包含 `WatermarkOverlay` 类型与 XAML 编译产物，启动后不显示水印。

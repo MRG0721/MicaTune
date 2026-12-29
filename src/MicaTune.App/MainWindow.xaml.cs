@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using MicaTune.Models;
 using MicaTune.Services;
 using MicaTune.ViewModels;
+using MicaTune.Views;
 #if WATERMARK_ENABLED
 using MicaTune.Controls;
 #endif
@@ -28,9 +29,6 @@ public sealed partial class MainWindow : Window
 {
     private const double VerticalPageSlideDistance = 140;
     private const double HorizontalPageSlideDistance = 160;
-    private const double VerticalPageTransitionDurationMilliseconds = 350;
-    private const double HorizontalPageTransitionDurationMilliseconds = 400;
-    private const double MotionEasingExponent = 10;
 
     private readonly UISettings _uiSettings;
 
@@ -39,14 +37,13 @@ public sealed partial class MainWindow : Window
     private bool _compactHeight;
     private int _infoBarVersion;
     private string _currentPage = "library";
-    private Storyboard? _pageTransitionStoryboard;
 
-    private enum PageTransitionDirection
+    private enum PageTransitionKind
     {
         None,
-        Up,
-        Right,
-        Left
+        FromBottom,
+        FromLeft,
+        FromRight
     }
 
     public MainWindow()
@@ -54,7 +51,14 @@ public sealed partial class MainWindow : Window
         ViewModel = new PlayerViewModel();
         _uiSettings = new UISettings();
         InitializeComponent();
-        ShowOnlyPageInHost(LibraryPage);
+        LibraryPage = new LibraryPage();
+        NowPlayingPage = new NowPlayingPage();
+        SettingsPage = new SettingsPage();
+        AppearancePage = new AppearancePage();
+        AboutPage = new AboutPage();
+        LicensesPage = new LicensesPage();
+        PageHost.ContentTransitions = new TransitionCollection();
+        PageHost.Content = LibraryPage;
         LibraryPage.SetItemsSource(ViewModel.FilteredTracks);
         LibraryPage.SearchTextChanged += LibraryPage_SearchTextChanged;
         LibraryPage.PlayAllRequested += LibraryPage_PlayAllRequested;
@@ -121,6 +125,18 @@ public sealed partial class MainWindow : Window
 
     public PlayerViewModel ViewModel { get; }
 
+    private LibraryPage LibraryPage { get; }
+
+    private NowPlayingPage NowPlayingPage { get; }
+
+    private SettingsPage SettingsPage { get; }
+
+    private AppearancePage AppearancePage { get; }
+
+    private AboutPage AboutPage { get; }
+
+    private LicensesPage LicensesPage { get; }
+
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
         if (_initializationStarted)
@@ -162,8 +178,6 @@ public sealed partial class MainWindow : Window
         _uiSettings.AdvancedEffectsEnabledChanged -=
             UiSettings_AdvancedEffectsEnabledChanged;
         _uiSettings.ColorValuesChanged -= UiSettings_ColorValuesChanged;
-        StopPageTransition();
-        LicensesPage.StopAndResetDocumentTransition();
         ViewModel.SaveState();
         ViewModel.Dispose();
     }
@@ -212,7 +226,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowPage(
         string page,
-        PageTransitionDirection direction = PageTransitionDirection.Up)
+        PageTransitionKind transitionKind = PageTransitionKind.FromBottom)
     {
         FrameworkElement? targetPage = page switch
         {
@@ -235,37 +249,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        StopPageTransition();
-        LicensesPage.StopAndResetDocumentTransition();
-        ResetPageVisual(LibraryPage);
-        ResetPageVisual(NowPlayingPage);
-        ResetPageVisual(SettingsPage);
-        ResetPageVisual(AppearancePage);
-        ResetPageVisual(AboutPage);
-        ResetPageVisual(LicensesPage);
-
-        var shouldAnimate = direction != PageTransitionDirection.None
+        var shouldAnimate = transitionKind != PageTransitionKind.None
             && _initializationStarted
             && AnimationsEnabled();
-
-        LibraryPage.Visibility = ReferenceEquals(targetPage, LibraryPage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        NowPlayingPage.Visibility = ReferenceEquals(targetPage, NowPlayingPage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        SettingsPage.Visibility = ReferenceEquals(targetPage, SettingsPage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        AppearancePage.Visibility = ReferenceEquals(targetPage, AppearancePage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        AboutPage.Visibility = ReferenceEquals(targetPage, AboutPage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        LicensesPage.Visibility = ReferenceEquals(targetPage, LicensesPage)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
         _currentPage = page;
         if (page == "appearance")
@@ -273,34 +259,12 @@ public sealed partial class MainWindow : Window
             UpdateAppearancePage();
         }
 
-        if (shouldAnimate)
-        {
-            PreparePageTransition(targetPage, direction);
-        }
-
-        ShowOnlyPageInHost(targetPage);
+        PageHost.ContentTransitions = CreatePageTransitions(
+            transitionKind,
+            shouldAnimate);
+        targetPage.Visibility = Visibility.Visible;
+        PageHost.Content = targetPage;
         UpdateNavigationSelection(page);
-
-        if (shouldAnimate)
-        {
-            PlayPageTransition(targetPage, direction);
-        }
-        else
-        {
-            ResetPageVisual(targetPage);
-        }
-    }
-
-    private void ShowOnlyPageInHost(FrameworkElement page)
-    {
-        if (PageHost.Children.Count == 1
-            && ReferenceEquals(PageHost.Children[0], page))
-        {
-            return;
-        }
-
-        PageHost.Children.Clear();
-        PageHost.Children.Add(page);
     }
 
     private void UpdateNavigationSelection(string page)
@@ -371,27 +335,27 @@ public sealed partial class MainWindow : Window
 
     private void SettingsPage_AppearanceRequested()
     {
-        ShowPage("appearance", PageTransitionDirection.Left);
+        ShowPage("appearance", PageTransitionKind.FromRight);
     }
 
     private void SettingsPage_AboutRequested()
     {
-        ShowPage("about", PageTransitionDirection.Left);
+        ShowPage("about", PageTransitionKind.FromRight);
     }
 
     private void AppearancePage_BackRequested()
     {
-        ShowPage("settings", PageTransitionDirection.Right);
+        ShowPage("settings", PageTransitionKind.FromLeft);
     }
 
     private void AboutPage_BackRequested()
     {
-        ShowPage("settings", PageTransitionDirection.Right);
+        ShowPage("settings", PageTransitionKind.FromLeft);
     }
 
     private void AboutPage_OpenSourceLicensesRequested()
     {
-        ShowPage("licenses", PageTransitionDirection.Left);
+        ShowPage("licenses", PageTransitionKind.FromRight);
         LicensesPage.PrepareForDisplay();
     }
 
@@ -402,7 +366,7 @@ public sealed partial class MainWindow : Window
 
     private void LicensesPage_BackRequested()
     {
-        ShowPage("about", PageTransitionDirection.Right);
+        ShowPage("about", PageTransitionKind.FromLeft);
     }
 
     private void PageHost_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -420,137 +384,39 @@ public sealed partial class MainWindow : Window
             : null;
     }
 
-    private void PreparePageTransition(
-        FrameworkElement page,
-        PageTransitionDirection direction)
+    private static TransitionCollection CreatePageTransitions(
+        PageTransitionKind transitionKind,
+        bool animate)
     {
-        var offset = GetPageTransitionOffset(direction);
-        if (offset.X == 0 && offset.Y == 0)
+        var transitions = new TransitionCollection();
+        if (!animate)
         {
-            return;
+            return transitions;
         }
 
-        var transform = EnsureTranslateTransform(page);
-        transform.X = offset.X;
-        transform.Y = offset.Y;
-    }
-
-    private void PlayPageTransition(
-        FrameworkElement page,
-        PageTransitionDirection direction)
-    {
-        var offset = GetPageTransitionOffset(direction);
+        var offset = GetPageTransitionOffset(transitionKind);
         if (offset.X == 0 && offset.Y == 0)
         {
-            return;
+            return transitions;
         }
 
-        var transform = EnsureTranslateTransform(page);
-        var duration = offset.X == 0
-            ? VerticalPageTransitionDurationMilliseconds
-            : HorizontalPageTransitionDurationMilliseconds;
-
-        var storyboard = new Storyboard();
-        AddDoubleAnimation(
-            storyboard,
-            transform,
-            nameof(TranslateTransform.X),
-            offset.X,
-            0,
-            duration);
-        AddDoubleAnimation(
-            storyboard,
-            transform,
-            nameof(TranslateTransform.Y),
-            offset.Y,
-            0,
-            duration);
-
-        storyboard.Completed += (_, _) =>
+        transitions.Add(new ContentThemeTransition
         {
-            if (!ReferenceEquals(_pageTransitionStoryboard, storyboard))
-            {
-                return;
-            }
-
-            ResetPageVisual(page);
-            storyboard.Stop();
-            _pageTransitionStoryboard = null;
-        };
-
-        _pageTransitionStoryboard = storyboard;
-        storyboard.Begin();
+            HorizontalOffset = offset.X,
+            VerticalOffset = offset.Y
+        });
+        return transitions;
     }
 
     private static (double X, double Y) GetPageTransitionOffset(
-        PageTransitionDirection direction) =>
-        direction switch
+        PageTransitionKind transitionKind) =>
+        transitionKind switch
         {
-            PageTransitionDirection.Up => (0, VerticalPageSlideDistance),
-            PageTransitionDirection.Right => (-HorizontalPageSlideDistance, 0),
-            PageTransitionDirection.Left => (HorizontalPageSlideDistance, 0),
+            PageTransitionKind.FromBottom => (0, VerticalPageSlideDistance),
+            PageTransitionKind.FromLeft => (-HorizontalPageSlideDistance, 0),
+            PageTransitionKind.FromRight => (HorizontalPageSlideDistance, 0),
             _ => (0, 0)
         };
-
-    private static void AddDoubleAnimation(
-        Storyboard storyboard,
-        DependencyObject target,
-        string propertyName,
-        double from,
-        double to,
-        double durationMilliseconds)
-    {
-        if (from == to)
-        {
-            return;
-        }
-
-        var animation = new DoubleAnimation
-        {
-            From = from,
-            To = to,
-            Duration = new Duration(TimeSpan.FromMilliseconds(durationMilliseconds)),
-            EasingFunction = new ExponentialEase
-            {
-                Exponent = MotionEasingExponent,
-                EasingMode = EasingMode.EaseOut
-            }
-        };
-        Storyboard.SetTarget(animation, target);
-        Storyboard.SetTargetProperty(animation, propertyName);
-        storyboard.Children.Add(animation);
-    }
-
-    private static TranslateTransform EnsureTranslateTransform(FrameworkElement element)
-    {
-        if (element.RenderTransform is TranslateTransform transform)
-        {
-            return transform;
-        }
-
-        transform = new TranslateTransform();
-        element.RenderTransform = transform;
-        return transform;
-    }
-
-    private static void ResetPageVisual(FrameworkElement page)
-    {
-        var transform = EnsureTranslateTransform(page);
-        transform.X = 0;
-        transform.Y = 0;
-        page.Opacity = 1;
-    }
-
-    private void StopPageTransition()
-    {
-        if (_pageTransitionStoryboard is null)
-        {
-            return;
-        }
-
-        _pageTransitionStoryboard.Stop();
-        _pageTransitionStoryboard = null;
-    }
 
     private bool AnimationsEnabled()
     {

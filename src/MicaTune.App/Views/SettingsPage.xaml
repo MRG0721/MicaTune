@@ -5,8 +5,7 @@
 <UserControl
     x:Class="MicaTune.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Visibility="Collapsed">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid
         Padding="28,18,28,18"
         RowSpacing="16">

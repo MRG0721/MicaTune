@@ -6,8 +6,7 @@
     x:Class="MicaTune.Views.AppearancePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:MicaTune.Models"
-    Visibility="Collapsed">
+    xmlns:models="using:MicaTune.Models">
     <Grid
         Padding="28,18,28,18"
         RowSpacing="14">

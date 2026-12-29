@@ -7,7 +7,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MicaTune.Controls"
-    xmlns:views="using:MicaTune.Views"
     Title="MicaTune">
 
     <Grid
@@ -145,21 +144,11 @@
             </NavigationView.PaneFooter>
 
             <NavigationView.Content>
-                <Grid
+                <ContentControl
                     x:Name="PageHost"
-                    SizeChanged="PageHost_SizeChanged">
-                    <views:LibraryPage x:Name="LibraryPage" />
-
-                    <views:NowPlayingPage x:Name="NowPlayingPage" />
-
-                    <views:SettingsPage x:Name="SettingsPage" />
-
-                    <views:AppearancePage x:Name="AppearancePage" />
-
-                    <views:AboutPage x:Name="AboutPage" />
-
-                    <views:LicensesPage x:Name="LicensesPage" />
-                </Grid>
+                    HorizontalContentAlignment="Stretch"
+                    SizeChanged="PageHost_SizeChanged"
+                    VerticalContentAlignment="Stretch" />
             </NavigationView.Content>
         </NavigationView>
 

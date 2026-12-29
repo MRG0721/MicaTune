@@ -7,8 +7,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:models="using:MicaTune.Models"
-    Loaded="LicensesPage_Loaded"
-    Visibility="Collapsed">
+    Loaded="LicensesPage_Loaded">
     <Grid
         Padding="28,18,28,18"
         RowSpacing="14">
@@ -94,34 +93,42 @@
                 <Grid
                     x:Name="LicenseDocumentViewport"
                     SizeChanged="LicenseDocumentViewport_SizeChanged">
-                    <Grid
+                    <ContentControl
                         x:Name="LicenseDocumentContent"
-                        RowSpacing="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <StackPanel Grid.Row="0">
-                            <TextBlock
-                                x:Name="LicenseDocumentTitle"
-                                Style="{StaticResource BodyStrongTextBlockStyle}"
-                                Text="请选择许可证" />
-                        </StackPanel>
-                        <TextBox
-                            x:Name="LicenseText"
-                            Grid.Row="1"
-                            Padding="0,8,4,0"
-                            AcceptsReturn="True"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            FontFamily="Consolas"
-                            FontSize="12"
-                            IsReadOnly="True"
-                            IsSpellCheckEnabled="False"
-                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                            ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            TextWrapping="Wrap" />
-                    </Grid>
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="models:LicenseDocumentView">
+                                <Grid RowSpacing="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0">
+                                        <TextBlock
+                                            AutomationProperties.AutomationId="LicenseDocumentTitle"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            Text="{x:Bind Title, Mode=OneTime}" />
+                                    </StackPanel>
+                                    <TextBox
+                                        Grid.Row="1"
+                                        Padding="0,8,4,0"
+                                        AcceptsReturn="True"
+                                        AutomationProperties.AutomationId="LicenseText"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        FontFamily="Consolas"
+                                        FontSize="12"
+                                        IsReadOnly="True"
+                                        IsSpellCheckEnabled="False"
+                                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                        Text="{x:Bind Text, Mode=OneTime}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
                 </Grid>
             </Border>
         </Grid>
