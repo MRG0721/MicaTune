@@ -4,6 +4,7 @@
 using MicaTune.Engine;
 using MicaTune.Models;
 using MicaTune.Services;
+using MicaTune.ViewModels;
 
 namespace MicaTune.App.Config.Tests;
 
@@ -42,6 +43,7 @@ internal static class Program
         TestCorruptAndUnsupportedCfgAreNotOverwritten(directory.Path);
         TestMapperValidation();
         TestCoverCacheDelete(directory.Path);
+        TestLibraryCollectionAndAppearanceState();
 
         if (_failures == 0)
         {
@@ -597,6 +599,118 @@ internal static class Program
         Check(!File.Exists(coverPath), "cover cache file removed", 371);
         Check(!service.TryGetExistingPath("18446744073709551615", out _), "deleted cover cache is absent", 372);
         Check(!service.Delete("../outside"), "cover cache traversal rejected", 373);
+    }
+
+    private static void TestLibraryCollectionAndAppearanceState()
+    {
+        var collection = new LibraryTrackCollection();
+        var changeCount = 0;
+        collection.Changed += () => changeCount++;
+
+        var first = CreateTrackItem(
+            "0",
+            @"Artist\Album\Alpha.flac",
+            "Alpha",
+            "Alpha.flac",
+            "FLAC");
+        var second = CreateTrackItem(
+            "2",
+            @"Other\Beta.wav",
+            "Beta",
+            "Beta.wav",
+            "WAV");
+        var third = CreateTrackItem(
+            "1",
+            @"Other\Gamma.aac",
+            "Gamma",
+            "Gamma.aac",
+            "AAC");
+
+        collection.ReplaceAll(new[] { first, second });
+        Check(collection.TrackCount == 2, "library collection replaces all tracks", 640);
+        Check(collection.VisibleTrackCount == 2, "library collection initially shows all tracks", 641);
+        Check(collection.Contains(first) && collection.IndexOf(second) == 1, "library collection lookup and order", 642);
+        Check(collection.FindById("2") == second && collection.FindById("missing") is null, "library collection find by id", 643);
+        Check(changeCount == 1, "library collection replace raises one change", 644);
+
+        collection.ApplySearch("FLAC");
+        Check(
+            collection.SearchQuery == "FLAC"
+                && collection.VisibleTrackCount == 1
+                && collection.FilteredTracks[0] == first,
+            "library collection filter matches extension",
+            650);
+        collection.ApplySearch(@"artist\album");
+        Check(
+            collection.VisibleTrackCount == 1
+                && collection.FilteredTracks[0] == first,
+            "library collection filter matches relative path",
+            657);
+        collection.ApplySearch("Beta");
+        Check(
+            collection.VisibleTrackCount == 1
+                && collection.FilteredTracks[0] == second,
+            "library collection filter matches file name",
+            664);
+        collection.ApplySearch("   ");
+        Check(
+            collection.SearchQuery.Length == 0
+                && collection.VisibleTrackCount == 2,
+            "library collection clears trimmed search",
+            671);
+
+        Check(collection.Add(new[] { third }), "library collection adds tracks", 674);
+        Check(collection.TrackCount == 3 && collection.FindById("1") == third, "library collection keeps appended track", 675);
+        Check(collection.Remove(second), "library collection removes track", 676);
+        Check(collection.TrackCount == 2 && !collection.Contains(second), "library collection removal updates source", 677);
+        collection.Clear();
+        Check(
+            collection.TrackCount == 0
+                && collection.VisibleTrackCount == 0
+                && !collection.HasTracks,
+            "library collection clear resets counts",
+            683);
+
+        var appearance = new AppearanceState();
+        var preferences = new AppPreferences
+        {
+            ThemeMode = AppThemeMode.Dark,
+            TransparencyEnabled = false,
+            AccentColorHex = "#0078d4"
+        };
+        appearance.Load(preferences);
+        Check(appearance.ThemeMode == AppThemeMode.Dark, "appearance state loads theme", 694);
+        Check(!appearance.TransparencyEnabled, "appearance state loads transparency", 695);
+        Check(appearance.AccentColorHex == "#0078D4", "appearance state normalizes accent", 696);
+        Check(appearance.ThemeModeLabel == "深色", "appearance state formats theme label", 697);
+        Check(!appearance.SetThemeMode(AppThemeMode.Dark), "appearance state ignores same theme", 698);
+        Check(appearance.SetThemeMode(AppThemeMode.Light), "appearance state changes theme", 699);
+        Check(appearance.SetTransparencyEnabled(true), "appearance state changes transparency", 700);
+        Check(appearance.SetAccentColor("#abcdef"), "appearance state changes accent", 701);
+        Check(!appearance.SetAccentColor("#ABCDEF"), "appearance state ignores same normalized accent", 702);
+
+        var savedPreferences = new AppPreferences();
+        appearance.ApplyTo(savedPreferences);
+        Check(savedPreferences.ThemeMode == AppThemeMode.Light, "appearance state applies theme", 706);
+        Check(savedPreferences.TransparencyEnabled, "appearance state applies transparency", 707);
+        Check(savedPreferences.AccentColorHex == "#ABCDEF", "appearance state applies accent", 708);
+    }
+
+    private static TrackItem CreateTrackItem(
+        string id,
+        string relativePath,
+        string title,
+        string fileName,
+        string extension)
+    {
+        return new TrackItem(new TrackData(
+            id,
+            "0",
+            relativePath,
+            Path.Combine(@"C:\Music", relativePath),
+            title,
+            fileName,
+            extension));
     }
 
     private static string CreateAudioFixture(string directory, string fileName)

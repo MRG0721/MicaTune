@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-29
-> 适用版本：`0.1.0-alpha.12`（早期开发阶段）
+> 适用版本：`0.1.0-alpha.14`（早期开发阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -164,7 +164,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-alpha.12 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-alpha.14 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -234,7 +234,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-alpha.12</Version>
+<Version>0.1.0-alpha.14</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -263,7 +263,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 63 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
+当前包含 64 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -337,6 +337,10 @@ MicaTune/
    │  │  ├─ PlaybackStateService.cs
    │  │  └─ PreferencesService.cs
    │  ├─ ViewModels/
+   │  │  ├─ AppearanceState.cs
+   │  │  ├─ CoverScheduler.cs
+   │  │  ├─ LibraryTrackCollection.cs
+   │  │  ├─ PlaybackCoordinator.cs
    │  │  └─ PlayerViewModel.cs
    │  └─ Views/
    │     ├─ AboutPage.xaml
@@ -406,7 +410,11 @@ MicaTune/
 | `NowPlayingPage.xaml.cs` | 62 | 当前曲目内容同步与紧凑高度布局 |
 | `SettingsPage.xaml` | 117 | 独立设置主页布局与外观/关于入口 |
 | `SettingsPage.xaml.cs` | 29 | 设置页导航请求事件 |
-| `PlayerViewModel.cs` | 883 | 音乐库/封面/主题/偏好协调，委托 `PlaybackEngine`，双文件持久化 |
+| `AppearanceState.cs` | 76 | 外观模式、透明效果偏好、强调色规范化与偏好快照写入 |
+| `CoverScheduler.cs` | 252 | 封面缓存读取、Shell 缩略图回退、并发门控、按曲目取消与完成通知 |
+| `LibraryTrackCollection.cs` | 122 | 音乐库完整集合、过滤集合、搜索查询与按 ID 查找 |
+| `PlaybackCoordinator.cs` | 322 | 持有 `PlaybackEngine`，协调播放操作、引擎事件和双文件持久化 |
+| `PlayerViewModel.cs` | 516 | 面向 UI 的薄门面，保留公开状态/操作并编排上述组件与通知投影 |
 | `LibraryService.cs` | 586 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
 | `PlaybackService.cs` | 185 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配，UI 线程事件派发 |
@@ -456,7 +464,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 449 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MicaTune.App.Config.Tests` | 2 文件 / 686 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除与损坏文件保持 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 800 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持与 ViewModel 职责组件检查 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1045 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
@@ -484,25 +492,29 @@ App
    ├─ WatermarkOverlay (UserControl，预发布版本启用)
    │  └─ 45° 半透明 “testing” 水印
    ├─ FileOpenPicker / FolderPicker / Drag & Drop
-   └─ PlayerViewModel
-      ├─ ObservableCollection<TrackItem>
-      ├─ 主题、透明度、强调色与界面投影
-      ├─ PlaybackEngine（MicaTune.Engine，纯 C#）
-      │  ├─ 队列、当前曲目、循环/随机、加载竞态与播放状态
-      │  └─ IPlaybackBackend
-      │     └─ PlaybackService（App 侧 Windows 适配器）
-      │        └─ Windows MediaPlayer + SMTC
-      ├─ LibraryService
-      │  └─ userdata/playlists/library.cfg
-      ├─ PlaybackStateService
-      │  └─ cache/playback-states.cfg
-      ├─ PreferencesService
-      │  └─ userdata/config/autoexec.cfg
-      ├─ CoverCacheService
-      │  └─ cache/covers/<TrackID>
-      └─ 封面任务
-         ├─ cache/covers/<TrackID>
-         └─ StorageFile.GetThumbnailAsync
+   └─ PlayerViewModel（面向 UI 的薄门面）
+      ├─ LibraryTrackCollection
+      │  └─ ObservableCollection<TrackItem>、过滤集合与搜索状态
+      ├─ CoverScheduler
+      │  ├─ CoverCacheService
+      │  │  └─ cache/covers/<TrackID>
+      │  └─ 封面任务
+      │     ├─ cache/covers/<TrackID>
+      │     └─ StorageFile.GetThumbnailAsync
+      ├─ AppearanceState
+      │  └─ 主题、透明度与强调色状态
+      ├─ PlaybackCoordinator
+      │  ├─ PlaybackEngine（MicaTune.Engine，纯 C#）
+      │  │  ├─ 队列、当前曲目、循环/随机、加载竞态与播放状态
+      │  │  └─ IPlaybackBackend
+      │  │     └─ PlaybackService（App 侧 Windows 适配器）
+      │  │        └─ Windows MediaPlayer + SMTC
+      │  ├─ PlaybackStateService
+      │  │  └─ cache/playback-states.cfg
+      │  └─ PreferencesService
+      │     └─ userdata/config/autoexec.cfg
+      └─ LibraryService
+         └─ userdata/playlists/library.cfg
 ```
 
 ### 5.1 分层原则
@@ -519,7 +531,11 @@ App
 - `Controls/PlayerBar`：独立底部播放栏 `UserControl`，负责播放控制显示、进度/音量滑块和音量滚轮计算，通过事件请求播放、切歌、定位、音量和静音操作。
 - `WatermarkOverlay`：独立水印组件，自包含样式、排布与尺寸响应；仅在 `EnableWatermark=true` 时参与编译，不读写播放器状态，也不拦截输入。
 - `MicaTune.Engine`：独立纯 C# `net11.0` 类库，不引用 WinUI、WinRT 或 App 服务；负责队列、循环/随机、加载竞态、播放状态机、定位与 `IPlaybackBackend` 契约。
-- `PlayerViewModel`：音乐库、封面、主题/透明/强调色与偏好协调层；把 `PlaybackEngine` 事件转换为 UI 状态，并负责双文件持久化。
+- `PlayerViewModel`：面向 UI 的薄门面，保留供页面和播放栏使用的公开状态/操作，并负责组件编排、当前曲目同步和 UI 事件投影。
+- `ViewModels/LibraryTrackCollection`：只维护音乐库完整集合、搜索结果集合、搜索查询和按 ID 查找，不执行扫描或持久化。
+- `ViewModels/CoverScheduler`：只负责封面缓存命中、按需 Shell 缩略图读取、并发门控、按曲目取消与封面完成通知。
+- `ViewModels/AppearanceState`：只负责外观模式、透明效果偏好、强调色规范化和偏好快照写入，不直接操作窗口资源。
+- `ViewModels/PlaybackCoordinator`：持有 `PlaybackEngine`，协调播放命令、引擎事件、播放状态缓存和完整用户偏好文件写入；它不持有 UI 控件或 `TrackItem`。
 - `PlaybackService`：`IPlaybackBackend` 的 Windows 适配器，封装 `MediaPlayer`/SMTC，并将平台事件派发回 UI 线程。
 - `LibraryService`：只负责文件集合和曲目引用。
 - `PlaybackStateService`：只负责 `cache/playback-states.cfg`；文件缺失时直接写入默认 CFG，不读取旧 JSON。
@@ -538,7 +554,7 @@ App
 - `MainWindow` 通过 `LibraryPage.SetItemsSource(ViewModel.FilteredTracks)` 将 `ObservableCollection<TrackItem>` 提供给独立音乐库页。
 - `TrackItem` 实现 `INotifyPropertyChanged`，用于 `DurationText` 和 `CoverImage`。
 - `AppearancePage` 内部的 `AccentColorItemsControl.ItemsSource` 绑定 36 个 `AccentColorOption`；该模型实现 `INotifyPropertyChanged`，用于更新选中环与对勾可见性。
-- `PlayerViewModel` 订阅 `PlaybackEngine` 的状态、进度、打开、失败和保存检查点事件，再通过 `StateChanged`、`LibraryChanged`、`Notification` 通知窗口。
+- `PlaybackCoordinator` 持有并订阅 `PlaybackEngine` 的状态、进度、打开、失败和保存检查点事件；`PlayerViewModel` 再订阅其公开事件，通过 `StateChanged`、`LibraryChanged`、`Notification` 通知窗口。
 - `MainWindow.UpdateLibraryLayout()` 委托 `LibraryPage.UpdateState`，`UpdateUiState()` 委托 `LibraryPage.UpdateSelection`、`NowPlayingPage.UpdateState` 和 `PlayerBar.UpdateState`，`UpdateAppearancePage()` 委托 `AppearancePage.UpdateState`。
 
 这种模式代码量较小、行为直观；所有页面、正在播放页、底部播放栏和水印均已拆为独立控件，`MainWindow` 只保留窗口壳层、导航、拖放、InfoBar 和事件协调。
@@ -571,7 +587,7 @@ App
 10. 应用上一次保存的外观模式、手工强调色和透明效果偏好。
 11. 做第一轮 UI 与响应式布局更新。
 
-`AppPaths` 在首次解析数据根目录时创建 `cache`、`cache/covers`、`userdata`、`userdata/config` 与 `userdata/playlists`。ViewModel 构造阶段会立即读取两个文件：
+`AppPaths` 在首次解析数据根目录时创建 `cache`、`cache/covers`、`userdata`、`userdata/config` 与 `userdata/playlists`。`PlaybackCoordinator` 构造阶段会立即读取两个文件，并把偏好快照加载到 `AppearanceState`：
 
 - `cache/playback-states.cfg`：上次曲目 ID、上次播放位置。
 - `userdata/config/autoexec.cfg`：循环模式、随机开关、音量、静音、音量滚轮步长、外观模式、透明效果偏好、手动主题色。
@@ -611,8 +627,8 @@ CFG 缺失时服务直接静默写入当前版本的默认 CFG；旧结构化 JS
 1. 取消订阅 `UISettings` 事件并停止正在运行的页面/许可 Storyboard。
 2. 调用 `ViewModel.SaveState()`，分别事务写入 `cache/playback-states.cfg` 与 `userdata/config/autoexec.cfg`。
 3. 调用 `ViewModel.Dispose()`：
-   - 取消封面任务。
-   - 再保存一次两个状态文件。
+   - 取消 `CoverScheduler` 的封面任务。
+   - 由 `PlaybackCoordinator` 再保存一次两个状态文件。
    - 释放 `PlaybackEngine`，由其失效加载版本并释放 Windows 后端 `MediaPlayer`。
 
 常规暂停、位置变化和关闭窗口会写入播放状态缓存；循环、随机、音量、静音、音量滚轮步长、外观、透明效果与主题色变化只写入用户偏好文件。新切到的曲目会在后续位置更新、暂停或关闭时落盘。
@@ -914,7 +930,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-alpha.12` 信息版本和早期开发阶段标识。
+- MicaTune、产品说明、`0.1.0-alpha.14` 信息版本和早期开发阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -1705,7 +1721,7 @@ accent_color #0078D4
 | `transparency` | `true` |
 | `accent_color` | `""`（跟随 Windows 系统强调色） |
 
-- 每次启动由 `PreferencesService.Load()` 事务读取并映射，ViewModel 对音量、`VolumeWheelStepPercent` 和主题色做范围/格式规范化，MainWindow 立即应用外观、透明效果和主题色。
+- 每次启动由 `PreferencesService.Load()` 事务读取并映射，`PlaybackCoordinator` 对音量和 `VolumeWheelStepPercent` 做范围规范化，`AppearanceState` 对主题色做格式规范化；`MainWindow` 立即应用外观、透明效果和主题色。
 - `volume_wheel_step_percent` 默认 `2`；非有限值回退 `2`，其余限制在 `0`～`100`。当前暂无设置 UI，可由 `autoexec.cfg` 手动修改或通过 `PlayerViewModel.SetVolumeWheelStepPercent(double)` 预留接口写入。
 - 所有用户设置变化只写此文件并采用原子替换；程序重写 CFG 时不保留手工注释和原行顺序。
 - 加载或保存异常写入日志并回退默认值或忽略失败；损坏 CFG 不会被主动覆盖。
@@ -1829,6 +1845,8 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 
 ### 15.1 `PlayerViewModel`
 
+`PlayerViewModel` 仍是对外稳定入口，但内部已拆分为四个职责组件；它保留属性/方法投影和跨组件编排，不再直接持有封面任务表、外观字段或 `PlaybackEngine`。
+
 主要公开属性：
 
 | 属性 | 类型 | 说明 |
@@ -1870,7 +1888,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 | `AddScannedFolderAsync(...)` | 添加预扫描文件夹 |
 | `RemoveTrackAsync(id)` | 移除单曲 |
 | `ClearLibrary()` | 清空库 |
-| `SelectTrackAsync(track, autoplay, startAt, allowShellFallback)` | 触发封面检查并委托 `PlaybackEngine` 打开曲目 |
+| `SelectTrackAsync(track, autoplay, startAt, allowShellFallback)` | 触发封面检查并委托 `PlaybackCoordinator` 打开曲目 |
 | `TogglePlayPauseAsync()` | 委托引擎播放/暂停 |
 | `PlayAllAsync()` | 委托引擎从第一首播放 |
 | `NextAsync(bool)` | 委托引擎下一首，并按需显示队列结束提示 |
@@ -1888,7 +1906,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 | `SavePlaybackState()` | 通过 CFG 事务写 `cache/playback-states.cfg` |
 | `SavePreferences()` | 通过 CFG 事务写 `userdata/config/autoexec.cfg` |
 | `SaveState()` | 依次保存播放状态与用户偏好 |
-| `Dispose()` | 取消封面任务、保存状态并释放 `PlaybackEngine` |
+| `Dispose()` | 取消封面任务、由 `PlaybackCoordinator` 保存状态并释放 `PlaybackEngine` |
 
 事件：
 
@@ -1897,6 +1915,15 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 | `StateChanged` | 需要刷新底部栏/正在播放/列表选中 |
 | `LibraryChanged` | 曲目集合或过滤结果变化 |
 | `Notification` | 需要 InfoBar 轻量通知 |
+
+内部职责组件：
+
+| 组件 | 文件 | 职责 |
+|---|---|---|
+| `LibraryTrackCollection` | `ViewModels/LibraryTrackCollection.cs` | 完整曲目集合、搜索过滤集合、查询、按 ID/引用查找与单一变更事件 |
+| `CoverScheduler` | `ViewModels/CoverScheduler.cs` | 封面缓存与 Shell 回退任务、并发门控、按曲目/全部取消、完成通知 |
+| `AppearanceState` | `ViewModels/AppearanceState.cs` | 外观模式、透明效果、强调色规范化与偏好快照读写 |
+| `PlaybackCoordinator` | `ViewModels/PlaybackCoordinator.cs` | 持有引擎与持久化服务，处理播放命令、引擎事件、节流保存和错误事件转发 |
 
 ### 15.2 `PlaybackEngine` 与 `PlaybackService`
 
@@ -1913,6 +1940,12 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 - 封装 `MediaPlayer` 与 SMTC。
 - 将 `PlaybackBackendState`、媒体事件、位置和时长派发回 UI 线程。
 - 实现 `SetSourceAsync(string)`、`TrySetPosition(TimeSpan)`、`ClearSource()`、`Play()`、`Pause()`、`UpdateMetadata(TrackData)`、`UpdateTransportStatus(bool)` 和 `Dispose()`。
+
+`MicaTune.ViewModels.PlaybackCoordinator`：
+
+- 持有 `PlaybackEngine`、`PlaybackStateService`、`PreferencesService` 和 `AppearanceState`。
+- 把播放操作委托给引擎，并按既有规则保存播放状态与完整用户偏好。
+- 订阅引擎事件，保留节流落盘和错误转发语义；向 `PlayerViewModel` 暴露状态变化、曲目打开、时长更新和失败事件。
 
 该边界用于把播放规则、平台后端和 UI 协调分开。后续版本已确认以 C++20 重写 `MicaTune.Engine`；当前 `IPlaybackBackend` 与引擎事件/命令语义是重写时需要保持或显式迁移的行为基线，而不是要求原样复制的最终 C ABI。
 
@@ -2159,7 +2192,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.12` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.14` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2184,7 +2217,7 @@ artifacts/
 - 页面级转场：`MainWindow.xaml.cs`；许可内容转场：`Views/LicensesPage.xaml.cs`；规则见 7.13 页面与许可内容转场
 - 水印样式与排布：`Controls/WatermarkOverlay.xaml(.cs)`；不要在 `MainWindow` 内复制水印常量或样式
 - 水印构建开关：`MicaTune.App.csproj` 的 `Version` 预发布检测、`EnableWatermark` 显式覆盖、`WATERMARK_ENABLED` 及 `Page`/`Compile Remove` 规则
-- 状态与业务：`PlayerViewModel.cs`
+- 状态与业务：`ViewModels/*.cs`；`PlayerViewModel.cs` 保留 UI 门面和跨组件编排
 
 修改 XAML 控件后，确认：
 
@@ -2202,12 +2235,14 @@ artifacts/
 - `src/MicaTune.Engine/IPlaybackBackend.cs`：平台无关后端契约与状态枚举。
 - `tests/MicaTune.Engine.Tests/`：假后端、确定性随机源与不依赖 WinUI 的播放行为测试。
 - `Services/PlaybackService.cs`：Windows `MediaPlayer`/SMTC 适配与 UI 线程事件派发。
-- `ViewModels/PlayerViewModel.cs`：触发播放操作、转发引擎事件、协调持久化与封面。
+- `ViewModels/PlaybackCoordinator.cs`：持有播放引擎、处理播放命令、转发引擎事件并协调双文件持久化。
+- `ViewModels/PlayerViewModel.cs`：向 UI 提供播放状态投影和操作入口，协调封面与曲库组件。
+- `ViewModels/CoverScheduler.cs`：在曲目选择/打开时调度封面缓存或按需 Shell 回退。
 - `Controls/PlayerBar.xaml(.cs)`：播放/切歌/随机/循环/静音/定位/音量控件与事件。
 - `Views/NowPlayingPage.xaml(.cs)`：当前曲目和封面的正在播放展示。
 - `MainWindow.xaml.cs`：接收 `PlayerBar` 事件并调用 `PlayerViewModel`。
 
-不要同时维护两套播放状态源。当前唯一播放业务状态源是 `PlaybackEngine`；`PlayerViewModel` 负责 UI 投影与应用服务协调。修改播放逻辑前先补充或调整假后端测试，确保行为变化可验证。
+不要同时维护两套播放状态源。当前唯一播放业务状态源是 `PlaybackEngine`；`PlaybackCoordinator` 负责播放服务与持久化协调，`PlayerViewModel` 负责 UI 投影。修改播放逻辑前先补充或调整假后端测试，确保行为变化可验证。
 
 ### 17.3 增加支持格式
 
@@ -2241,7 +2276,10 @@ artifacts/
 - `ConfigDocument.cs` / `ConfigCommand.cs` / `ConfigArgument.cs` / `ConfigDiagnostic.cs`
 - `AppPreferencesConfigMapper.cs` / `PlaybackStateConfigMapper.cs` / `LibraryConfigMapper.cs`
 - `ConfigFileTransaction.cs` / `ConfigNativeClient.cs` / `StorageNativeClient.cs`
-- `PlayerViewModel.cs`
+- `ViewModels/PlayerViewModel.cs`
+- `ViewModels/PlaybackCoordinator.cs`
+- `ViewModels/AppearanceState.cs`
+- `ViewModels/LibraryTrackCollection.cs`
 - `LibraryService.cs`
 - `PlaybackStateService.cs`
 - `PreferencesService.cs`
@@ -2366,12 +2404,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-alpha.12` 的 Debug x64 与 Release x64 构建均通过。
+- 当前 `0.1.0-alpha.14` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-alpha.12` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-alpha.14` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-alpha.12` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-alpha.14` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2705,6 +2743,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 完整解决方案 Debug/Release 构建通过；现有五套自动化测试在两种配置下继续全部通过（151 / 65 / 39 / 96 / 234）。验证工程不改变正式 MicaTune 应用、版本号或打包脚本。
 - `v0.1.0-alpha.13` 是该迁移前工程基线的附注标签；应用与 Engine 项目版本仍保持 `0.1.0-alpha.12`，没有生成新的便携发布包。
 
+### 18.33 `v0.1.0-alpha.14` ViewModel 职责拆分
+
+- 将原 883 行的 `PlayerViewModel` 拆为四个单一职责组件：`LibraryTrackCollection`（音乐库集合与搜索）、`CoverScheduler`（封面缓存/缩略图任务与取消）、`AppearanceState`（外观模式、透明效果与强调色）、`PlaybackCoordinator`（播放引擎、播放命令、事件与双文件持久化）。
+- `PlayerViewModel` 收敛为面向 UI 的薄门面，保留现有公开属性、方法、事件以及 `MainWindow`、`PlayerBar`、`LibraryPage` 的调用方式，不改变 CFG 格式、播放行为或用户可见文案。
+- `MicaTune.App.Config.Tests` 扩展为 122 项，新增覆盖库集合替换/搜索/添加/移除/清空以及外观状态加载、规范化和写回。
+- 应用与 Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-alpha.14`。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 234）。
+- Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-alpha.14`；App 输出包含 `Controls\WatermarkOverlay.xbf`，程序集包含 `WatermarkOverlay` 与四个新职责组件类型。
+- 本轮为结构重构，未重新生成便携发布包，也未修改播放引擎、原生配置/存储模块或 UI 布局；未执行真实窗口 UI Automation，以避免写入本机真实 `%LocalAppData%\MicaTune` 数据。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2764,13 +2812,13 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 19.5 代码结构边界
 
 - 所有页面、正在播放页、底部播放栏和水印已拆为独立控件；`MainWindow.xaml.cs` 仍集中承担选择器、拖放、响应式布局、主题/透明/强调色应用、页面导航和转场等窗口级编排。
-- 播放队列与状态机已位于纯 C# `MicaTune.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 仍同时协调音乐库、封面、主题和持久化，后续可继续拆分。
+- 播放队列与状态机已位于纯 C# `MicaTune.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 已拆分为库集合、封面调度、外观状态和播放/持久化协调四个组件，当前门面仍负责 UI 投影与跨组件编排。
 - ViewModel 不使用 `INotifyPropertyChanged`，UI 通过集中事件手动同步。
 - 当前有五套自动化测试：三套 C++20 原生测试、一套 `MicaTune.App.Config.Tests` 托管配置测试和一套 `MicaTune.Engine.Tests` 播放引擎假后端测试；UI、真实媒体播放链路和真实窗口交互仍主要依赖手动验证与 UI Automation。
 - 初始焦点曾出现落在 NavigationView 折叠按钮并显示焦点框的问题；当前保留 `InitialFocusSink` 及延迟聚焦逻辑，但该方案依赖 WinUI 内部焦点时序，换控件版本后应重新验证。
 - `LibraryChanged` 和 `StateChanged` 可能在同一操作中触发多次 UI 更新；当前曲库规模下可接受。
 - 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MicaTune.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
-- `MicaTune.WinUI.Validation` 仅验证 C++/WinRT WinUI 3 工具链与最小运行链路，尚未承载正式页面、导航、Mica 或业务状态；正式迁移前仍应继续拆分 `PlayerViewModel` 并把业务迁入 C++20 AppCore。
+- `MicaTune.WinUI.Validation` 仅验证 C++/WinRT WinUI 3 工具链与最小运行链路，尚未承载正式页面、导航、Mica 或业务状态；`PlayerViewModel` 已完成职责拆分，后续重点是 C++20 播放引擎与 AppCore 迁移。
 
 ### 19.6 发布边界
 
@@ -2964,7 +3012,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 结论：
 
 - 用户偏好增加音量滚轮步长；当前在 `autoexec.cfg` 中对应 `volume_wheel_step_percent`，默认 `2`，表示每次滚轮档位调整的音量百分比。
-- `PlayerViewModel` 提供 `VolumeWheelStepPercent` 属性和 `SetVolumeWheelStepPercent(double)`，负责规范化并立即持久化。
+- `PlayerViewModel` 提供 `VolumeWheelStepPercent` 属性和 `SetVolumeWheelStepPercent(double)` 门面；`PlaybackCoordinator` 负责规范化并立即持久化。
 - 当前不新增设置 UI；后续设置页直接调用现有接口即可，不需要改动滚轮事件或配置文件结构。
 - 技术范围暂定 `0`～`100`，其中 `0` 表示禁用滚轮调节；最终 UI 范围可在接入设置页时再收窄。
 
@@ -3034,7 +3082,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `MicaTune.Engine.csproj` 独立承载队列、循环/随机、加载竞态和播放状态机，目标框架为 `net11.0`。
 - App 通过 `IPlaybackBackend` 接入 Windows 后端；`PlaybackService` 是当前 `MediaPlayer`/SMTC 适配器。
 - `PlaybackEngine` 不引用 WinUI、WinRT、App 服务、持久化或窗口类型。
-- `PlayerViewModel` 保留音乐库、封面、主题/偏好和持久化协调，并订阅引擎事件更新 UI。
+- `PlayerViewModel` 已拆分为库集合、封面调度、外观状态和播放/持久化协调组件，并保留薄门面向 UI 投影状态与事件。
 - 后续版本已确认将 `MicaTune.Engine` 以 C++20 重写；当前纯 C# 实现是 `0.1.0` 阶段的可运行实现和边界验证载体，不是最终跨语言实现。
 - 0.x 高优先级路线要求最终完成全 C++20 收口，WinUI 3 最终也迁移到 C++/WinRT；具体收口版本由工程进度和验收条件决定，不预先绑定 `0.15.0` 等固定版本号。
 - 在真正切换实现前，应先建立平台无关行为测试和清晰职责边界；不承诺把当前 C# 内部类型或调用形状原样保留为最终 ABI。
@@ -3590,6 +3638,17 @@ C# 映射层负责语义层问题：
 - 完成 Debug/Release 完整解决方案构建；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 96 / 234）。
 - 应用版本保持 `0.1.0-alpha.12`；`v0.1.0-alpha.13` 作为非发布工程基线标签，不包含新的便携发布包。
 
+### 阶段二十一：v0.1.0-alpha.14 ViewModel 拆分
+
+重构：
+
+- 将 `PlayerViewModel` 中的音乐库集合/搜索、封面调度、外观状态和播放/持久化职责拆为独立组件。
+- `PlayerViewModel` 保留公开 API 与 UI 事件投影，作为页面和播放栏的薄门面。
+- `PlaybackCoordinator` 集中持有 `PlaybackEngine`、`PlaybackStateService`、`PreferencesService` 和 `AppearanceState`，保持原有播放与保存行为。
+- `CoverScheduler` 通过曲目活动谓词与完成事件保持原有封面缓存、Shell 回退、并发门控和取消语义。
+- `MicaTune.App.Config.Tests` 新增库集合/搜索和外观状态检查，总计 122 项。
+- 应用与 Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-alpha.14`；Debug/Release 全量构建与五套测试通过。
+
 ---
 
 ## 22. 常见问题
@@ -3722,6 +3781,8 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
+当前 `0.1.0-alpha.14` 已完成 `PlayerViewModel` 职责拆分；下一阶段进入 C++20 播放引擎与假媒体后端测试移植。
+
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 
 这条路线优先于新增功能，是 0.x 阶段的主工程路线。0.x 最终形态的目标是：
@@ -3745,7 +3806,7 @@ volume_wheel_step_percent 5
 
 推荐推进顺序（具体版本按实际进度安排）：
 
-1. 已完成：`0.1.0` 地基、CFG 兼容策略、播放行为测试基线，以及 C++/WinRT WinUI 3 最小构建、绑定、自包含发布验证。
+1. 已完成：`0.1.0` 地基、CFG 兼容策略、播放行为测试基线、C++/WinRT WinUI 3 最小构建/绑定/自包含发布验证，以及 `PlayerViewModel` 职责拆分。
 2. 在 C++20 中实现播放状态机与假媒体后端测试，再接入 C++/WinRT Windows `MediaPlayer`/SMTC 后端，替换并删除 C# 引擎与播放服务。
 3. 把曲库、配置映射、偏好、播放状态、搜索、封面调度和错误语义迁入 C++ AppCore，并迁移全部相关测试。
 4. 逐页把 WinUI 页面和控件迁移到 C++/WinRT；页面完全迁出后立即删除对应 C# 页面、ViewModel 和服务。
@@ -3772,7 +3833,7 @@ volume_wheel_step_percent 5
 
 - C++/WinRT WinUI 3 最小验证工程已完成：确认 `/MT`、XAML/XBF/PRI、`x:Bind`、异步事件、自包含复制启动和 UI Automation 均可行；后续正式前端迁移沿用该工程配置与 `DispatcherQueue` 回 UI 线程约束。
 - 当前 C# `PlaybackEngine` 已由 `MicaTune.Engine.Tests` 的假 `IPlaybackBackend` 基线覆盖；后续把这些用例移植到 C++20 引擎测试，确保重写行为等价后再删除 C# 实现。
-- 拆分 `PlayerViewModel` 中的音乐库 UI 状态、封面调度、外观协调与持久化职责，为迁入 C++ AppCore 做准备。
+- `PlayerViewModel` 已拆分为 `LibraryTrackCollection`、`CoverScheduler`、`AppearanceState` 和 `PlaybackCoordinator`，为迁入 C++ AppCore 划出明确边界。
 - 保持 `MicaTune.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
 - 保持原生配置、存储模块的纯内存/事务边界，并为 C# 映射器和服务的 C++ 迁移建立等价测试。
 - 在 C++ AppCore 中由单一 Track 生命周期入口统一处理曲库、播放状态、播放队列与封面缓存清理，避免依赖 WinUI 协调层维持 ID 复用安全。
@@ -3937,17 +3998,17 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改页面级转场 | `src/MicaTune.App/MainWindow.xaml.cs` 另见 7.13 页面与许可内容转场 |
 | 改许可内容转场 | `src/MicaTune.App/Views/LicensesPage.xaml.cs` 另见 7.13 页面与许可内容转场 |
 | 改主题色预设/颜色解析 | `src/MicaTune.App/Models/AccentColorPalette.cs` |
-| 改外观模式/透明效果/强调色的应用 | `MainWindow.xaml(.cs)` + `Views/AppearancePage.xaml(.cs)` + `PlayerViewModel.cs` + `AppPreferences.cs` + `PreferencesService.cs` |
+| 改外观模式/透明效果/强调色的应用 | `MainWindow.xaml(.cs)` + `Views/AppearancePage.xaml(.cs)` + `ViewModels/AppearanceState.cs` + `ViewModels/PlayerViewModel.cs` + `AppPreferences.cs` + `PreferencesService.cs` |
 | 改右下角 InfoBar 样式 | `src/MicaTune.App/MainWindow.xaml` |
 | 改水印叠加层 | `src/MicaTune.App/Controls/WatermarkOverlay.xaml(.cs)` |
 | 改队列/播放状态机 | `src/MicaTune.Engine/PlaybackEngine.cs` + `tests/MicaTune.Engine.Tests/` |
 | 改播放后端契约 | `src/MicaTune.Engine/IPlaybackBackend.cs` |
 | 改 Windows MediaPlayer 封装 | `src/MicaTune.App/Services/PlaybackService.cs` |
 | 改文件扫描/去重 | `src/MicaTune.App/Services/LibraryService.cs` |
-| 改封面缓存 | `CoverCacheService.cs` + `PlayerViewModel.cs` + `AppPaths.cs` |
+| 改封面缓存 | `CoverCacheService.cs` + `ViewModels/CoverScheduler.cs` + `ViewModels/PlayerViewModel.cs` + `AppPaths.cs` |
 | 改播放状态字段 | `AppPlaybackState.cs` + `PlaybackStateService.cs` |
 | 改用户偏好字段 | `AppPreferences.cs` + `PreferencesService.cs` |
-| 改音量滚轮步长/接口 | `AppPreferences.cs` + `PreferencesService.cs` + `PlayerViewModel.cs` + `Controls/PlayerBar.xaml.cs` |
+| 改音量滚轮步长/接口 | `AppPreferences.cs` + `PreferencesService.cs` + `ViewModels/PlaybackCoordinator.cs` + `ViewModels/PlayerViewModel.cs` + `Controls/PlayerBar.xaml.cs` |
 | 改列表项 | `TrackItem.cs` |
 | 改数据目录策略 | `AppPaths.cs` |
 | 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj` |

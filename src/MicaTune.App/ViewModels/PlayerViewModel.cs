@@ -4,75 +4,45 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml.Media.Imaging;
 using MicaTune.Engine;
 using MicaTune.Models;
 using MicaTune.Services;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
 
 namespace MicaTune.ViewModels;
 
 public sealed class PlayerViewModel : IDisposable
 {
-    private const uint CoverDecodeWidth = 384;
-
     private readonly LibraryService _libraryService;
-    private readonly PlaybackEngine _playbackEngine;
-    private readonly PlaybackStateService _playbackStateService;
-    private readonly PreferencesService _preferencesService;
-    private readonly CoverCacheService _coverCacheService;
-    private readonly ObservableCollection<TrackItem> _tracks = [];
-    private readonly ObservableCollection<TrackItem> _filteredTracks = [];
-    private readonly HashSet<TrackItem> _coverLoads = [];
-    private readonly Dictionary<TrackItem, CancellationTokenSource> _coverTrackCancellations = [];
-    private readonly SemaphoreSlim _coverGate = new(3, 3);
-    private readonly CancellationTokenSource _coverCancellation = new();
+    private readonly LibraryTrackCollection _library = new();
+    private readonly CoverScheduler _coverScheduler;
+    private readonly AppearanceState _appearance = new();
+    private readonly PlaybackCoordinator _playback;
 
     private TrackItem? _currentTrack;
-    private bool _transparencyEnabled = true;
-    private double _volumeWheelStepPercent =
-        AppPreferences.DefaultVolumeWheelStepPercent;
-    private AppThemeMode _themeMode;
-    private string? _accentColorHex;
-    private string _searchQuery = string.Empty;
-    private DateTimeOffset _lastStateSaveAt = DateTimeOffset.MinValue;
     private bool _disposed;
 
     public PlayerViewModel()
     {
         var dispatcher = DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException("PlayerViewModel must be created on the UI thread.");
-        _coverCacheService = new CoverCacheService();
-        _libraryService = new LibraryService(_coverCacheService);
-        _playbackStateService = new PlaybackStateService();
-        _preferencesService = new PreferencesService();
+        var coverCacheService = new CoverCacheService();
+        _libraryService = new LibraryService(coverCacheService);
+        _library.Changed += OnLibraryChanged;
+        _coverScheduler = new CoverScheduler(
+            coverCacheService,
+            _library.Contains);
+        _coverScheduler.CoverLoaded += OnCoverLoaded;
 
-        var playbackState = _playbackStateService.Load();
-        var preferences = _preferencesService.Load();
-        var playbackBackend = new PlaybackService(dispatcher);
-        _playbackEngine = new PlaybackEngine(
-            playbackBackend,
-            Math.Clamp(preferences.Volume, 0, 1),
-            preferences.IsMuted,
-            preferences.Shuffle,
-            preferences.RepeatMode);
-        _volumeWheelStepPercent = NormalizeVolumeWheelStepPercent(
-            preferences.VolumeWheelStepPercent);
-        _themeMode = preferences.ThemeMode;
-        _transparencyEnabled = preferences.TransparencyEnabled;
-        _accentColorHex = AccentColorPalette.NormalizeHex(preferences.AccentColorHex);
-        SavedCurrentTrackId = playbackState.CurrentTrackId;
-        SavedPosition = TimeSpan.FromSeconds(Math.Max(0, playbackState.PositionSeconds));
-
-        _playbackEngine.StateChanged += OnPlaybackEngineStateChanged;
-        _playbackEngine.StateSaveRequested += OnPlaybackEngineStateSaveRequested;
-        _playbackEngine.PlayingChanged += OnPlaybackEnginePlayingChanged;
-        _playbackEngine.PositionUpdated += OnPlaybackEnginePositionUpdated;
-        _playbackEngine.TrackOpened += OnPlaybackEngineTrackOpened;
-        _playbackEngine.DurationUpdated += OnPlaybackEngineDurationUpdated;
-        _playbackEngine.OpenFailed += OnPlaybackEngineOpenFailed;
-        _playbackEngine.PlaybackFailed += OnPlaybackEnginePlaybackFailed;
+        _playback = new PlaybackCoordinator(
+            dispatcher,
+            new PlaybackStateService(),
+            new PreferencesService(),
+            _appearance);
+        _playback.StateChanged += OnPlaybackStateChanged;
+        _playback.TrackOpened += OnPlaybackTrackOpened;
+        _playback.DurationUpdated += OnPlaybackDurationUpdated;
+        _playback.OpenFailed += OnPlaybackOpenFailed;
+        _playback.PlaybackFailed += OnPlaybackPlaybackFailed;
     }
 
     public event Action? StateChanged;
@@ -81,47 +51,47 @@ public sealed class PlayerViewModel : IDisposable
 
     public event Action<UserNotification>? Notification;
 
-    public ObservableCollection<TrackItem> FilteredTracks => _filteredTracks;
+    public ObservableCollection<TrackItem> FilteredTracks => _library.FilteredTracks;
 
-    public IReadOnlyList<TrackItem> Tracks => _tracks;
+    public IReadOnlyList<TrackItem> Tracks => _library.Tracks;
 
     public TrackItem? CurrentTrack => _currentTrack;
 
-    public bool HasTracks => _tracks.Count > 0;
+    public bool HasTracks => _library.HasTracks;
 
-    public bool HasVisibleTracks => _filteredTracks.Count > 0;
+    public bool HasVisibleTracks => _library.HasVisibleTracks;
 
-    public int TrackCount => _tracks.Count;
+    public int TrackCount => _library.TrackCount;
 
-    public int VisibleTrackCount => _filteredTracks.Count;
+    public int VisibleTrackCount => _library.VisibleTrackCount;
 
-    public bool IsPlaying => _playbackEngine.IsPlaying;
+    public bool IsPlaying => _playback.IsPlaying;
 
-    public bool IsBusy => _playbackEngine.IsBusy;
+    public bool IsBusy => _playback.IsBusy;
 
-    public bool IsMuted => _playbackEngine.IsMuted;
+    public bool IsMuted => _playback.IsMuted;
 
-    public bool Shuffle => _playbackEngine.Shuffle;
+    public bool Shuffle => _playback.Shuffle;
 
-    public double Volume => _playbackEngine.Volume;
+    public double Volume => _playback.Volume;
 
-    public double VolumeWheelStepPercent => _volumeWheelStepPercent;
+    public double VolumeWheelStepPercent => _playback.VolumeWheelStepPercent;
 
-    public RepeatMode RepeatMode => _playbackEngine.RepeatMode;
+    public RepeatMode RepeatMode => _playback.RepeatMode;
 
-    public AppThemeMode ThemeMode => _themeMode;
+    public AppThemeMode ThemeMode => _appearance.ThemeMode;
 
-    public bool TransparencyEnabled => _transparencyEnabled;
+    public bool TransparencyEnabled => _appearance.TransparencyEnabled;
 
-    public string? AccentColorHex => _accentColorHex;
+    public string? AccentColorHex => _appearance.AccentColorHex;
 
-    public TimeSpan Position => _playbackEngine.Position;
+    public TimeSpan Position => _playback.Position;
 
-    public TimeSpan Duration => _playbackEngine.Duration;
+    public TimeSpan Duration => _playback.Duration;
 
-    public double ProgressValue => _playbackEngine.ProgressValue;
+    public double ProgressValue => _playback.ProgressValue;
 
-    public string SearchQuery => _searchQuery;
+    public string SearchQuery => _library.SearchQuery;
 
     public string CurrentTitle => _currentTrack?.Title ?? "选择一首歌开始";
 
@@ -144,41 +114,27 @@ public sealed class PlayerViewModel : IDisposable
         _ => "顺序播放"
     };
 
-    public string ThemeModeLabel => _themeMode switch
-    {
-        AppThemeMode.Light => "浅色",
-        AppThemeMode.Dark => "深色",
-        _ => "跟随系统"
-    };
-
-    private ulong? SavedCurrentTrackId { get; }
-
-    private TimeSpan SavedPosition { get; }
+    public string ThemeModeLabel => _appearance.ThemeModeLabel;
 
     public async Task InitializeAsync()
     {
         var restoredTracks = _libraryService.Restore();
-        _tracks.Clear();
-        foreach (var data in restoredTracks)
-        {
-            _tracks.Add(new TrackItem(data));
-        }
-
-        RebuildFilteredTracks();
+        _library.ReplaceAll(
+            restoredTracks.Select(data => new TrackItem(data)));
         SyncPlaybackQueue();
 
-        var savedTrackId = SavedCurrentTrackId?.ToString(CultureInfo.InvariantCulture);
-        var current = _tracks.FirstOrDefault(track =>
-                string.Equals(track.Id, savedTrackId, StringComparison.Ordinal))
-            ?? _tracks.FirstOrDefault();
+        var savedTrackId = _playback.SavedCurrentTrackId
+            ?.ToString(CultureInfo.InvariantCulture);
+        var current = _library.FindById(savedTrackId)
+            ?? _library.Tracks.FirstOrDefault();
 
         if (current is not null)
         {
             var startAt = string.Equals(current.Id, savedTrackId, StringComparison.Ordinal)
-                ? SavedPosition
+                ? _playback.SavedPosition
                 : TimeSpan.Zero;
-            QueueCoverLoads(
-                _tracks,
+            _coverScheduler.QueueLoads(
+                _library.Tracks,
                 current,
                 allowShellFallback: false);
             await SelectTrackAsync(
@@ -189,38 +145,35 @@ public sealed class PlayerViewModel : IDisposable
         }
         else
         {
-            RaiseAll();
+            StateChanged?.Invoke();
         }
     }
 
     public void ApplySearch(string? query)
     {
-        query ??= string.Empty;
-        _searchQuery = query.Trim();
-        RebuildFilteredTracks();
+        _library.ApplySearch(query);
         StateChanged?.Invoke();
     }
 
     public async Task<int> AddFilesAsync(IEnumerable<string> filePaths)
     {
         var addedData = _libraryService.AddFiles(filePaths);
-        var addedItems = addedData.Select(data => new TrackItem(data)).ToArray();
-        foreach (var item in addedItems)
-        {
-            _tracks.Add(item);
-        }
-
-        if (addedItems.Length == 0)
+        var addedItems = addedData
+            .Select(data => new TrackItem(data))
+            .ToArray();
+        if (!_library.Add(addedItems))
         {
             return 0;
         }
 
-        RebuildFilteredTracks();
         SyncPlaybackQueue();
-        QueueCoverLoads(addedItems);
+        _coverScheduler.QueueLoads(addedItems);
         if (_currentTrack is null)
         {
-            await SelectTrackAsync(_tracks[0], autoplay: false, TimeSpan.Zero);
+            await SelectTrackAsync(
+                _library.Tracks[0],
+                autoplay: false,
+                TimeSpan.Zero);
         }
         else
         {
@@ -236,23 +189,22 @@ public sealed class PlayerViewModel : IDisposable
         IReadOnlyList<string> files)
     {
         var addedData = _libraryService.AddScannedFolder(folderPath, files);
-        var addedItems = addedData.Select(data => new TrackItem(data)).ToArray();
-        foreach (var item in addedItems)
-        {
-            _tracks.Add(item);
-        }
-
-        if (addedItems.Length == 0)
+        var addedItems = addedData
+            .Select(data => new TrackItem(data))
+            .ToArray();
+        if (!_library.Add(addedItems))
         {
             return 0;
         }
 
-        RebuildFilteredTracks();
         SyncPlaybackQueue();
-        QueueCoverLoads(addedItems);
+        _coverScheduler.QueueLoads(addedItems);
         if (_currentTrack is null)
         {
-            await SelectTrackAsync(_tracks[0], autoplay: false, TimeSpan.Zero);
+            await SelectTrackAsync(
+                _library.Tracks[0],
+                autoplay: false,
+                TimeSpan.Zero);
         }
         else
         {
@@ -265,32 +217,32 @@ public sealed class PlayerViewModel : IDisposable
 
     public async Task<bool> RemoveTrackAsync(string trackId)
     {
-        var track = _tracks.FirstOrDefault(item =>
-            string.Equals(item.Id, trackId, StringComparison.Ordinal));
+        var track = _library.FindById(trackId);
         if (track is null)
         {
             return false;
         }
 
-        var index = _tracks.IndexOf(track);
+        var index = _library.IndexOf(track);
         var wasCurrent = ReferenceEquals(track, _currentTrack);
         if (!_libraryService.RemoveTrack(trackId))
         {
             return false;
         }
 
-        _tracks.Remove(track);
-        CancelCoverLoad(track);
+        _coverScheduler.Cancel(track);
+        _library.Remove(track);
         SyncPlaybackQueue();
-
-        RebuildFilteredTracks();
-        LibraryChanged?.Invoke();
         StateChanged?.Invoke();
 
-        if (wasCurrent && _tracks.Count > 0)
+        if (wasCurrent && _library.TrackCount > 0)
         {
-            var replacement = _tracks[Math.Min(index, _tracks.Count - 1)];
-            await SelectTrackAsync(replacement, autoplay: false, TimeSpan.Zero);
+            var replacement = _library.Tracks[
+                Math.Min(index, _library.TrackCount - 1)];
+            await SelectTrackAsync(
+                replacement,
+                autoplay: false,
+                TimeSpan.Zero);
         }
         else
         {
@@ -302,25 +254,12 @@ public sealed class PlayerViewModel : IDisposable
 
     public void ClearLibrary()
     {
-        foreach (var track in _tracks)
-        {
-            CancelCoverLoad(track);
-        }
-
+        _coverScheduler.CancelAll();
         _libraryService.ClearTracks();
-        _coverLoads.Clear();
-        _tracks.Clear();
-        _filteredTracks.Clear();
-        _playbackEngine.ClearQueue();
+        _library.Clear();
+        _playback.ClearQueue();
         SavePlaybackState();
-        LibraryChanged?.Invoke();
         StateChanged?.Invoke();
-    }
-
-    private void SyncPlaybackQueue()
-    {
-        _playbackEngine.SetQueue(
-            _tracks.Select(track => track.Data).ToArray());
     }
 
     public async Task SelectTrackAsync(
@@ -329,14 +268,14 @@ public sealed class PlayerViewModel : IDisposable
         TimeSpan? startAt = null,
         bool allowShellFallback = true)
     {
-        if (!_tracks.Contains(track))
+        if (!_library.Contains(track))
         {
             return;
         }
 
         var targetStart = startAt ?? TimeSpan.Zero;
-        _ = EnsureCoverAsync(track, allowShellFallback);
-        await _playbackEngine.SelectTrackAsync(
+        _coverScheduler.EnsureLoad(track, allowShellFallback);
+        await _playback.SelectTrackAsync(
             track.Data,
             autoplay,
             targetStart);
@@ -344,22 +283,22 @@ public sealed class PlayerViewModel : IDisposable
 
     public async Task TogglePlayPauseAsync()
     {
-        await _playbackEngine.TogglePlayPauseAsync();
+        await _playback.TogglePlayPauseAsync();
     }
 
     public async Task PlayAllAsync()
     {
-        await _playbackEngine.PlayAllAsync();
+        await _playback.PlayAllAsync();
     }
 
     public async Task NextAsync(bool showEndMessage = false)
     {
-        if (_tracks.Count == 0)
+        if (_library.TrackCount == 0)
         {
             return;
         }
 
-        var moved = await _playbackEngine.NextAsync();
+        var moved = await _playback.NextAsync();
         if (!moved && showEndMessage)
         {
             Notification?.Invoke(new UserNotification("已经到达队列末尾"));
@@ -368,146 +307,90 @@ public sealed class PlayerViewModel : IDisposable
 
     public async Task PreviousAsync()
     {
-        await _playbackEngine.PreviousAsync();
+        await _playback.PreviousAsync();
     }
 
     public void SeekToFraction(double fraction)
     {
-        if (!_playbackEngine.SeekToFraction(fraction))
-        {
-            return;
-        }
-
-        if (DateTimeOffset.UtcNow - _lastStateSaveAt >= TimeSpan.FromMilliseconds(350))
-        {
-            SavePlaybackState();
-        }
+        _playback.SeekToFraction(fraction);
     }
 
     public void SeekBy(TimeSpan delta)
     {
-        if (_playbackEngine.SeekBy(delta))
-        {
-            SavePlaybackState();
-        }
+        _playback.SeekBy(delta);
     }
 
     public void SetVolume(double value)
     {
-        _playbackEngine.SetVolume(value);
-        SavePreferences();
+        _playback.SetVolume(value);
     }
 
     public void SetVolumeWheelStepPercent(double value)
     {
-        var normalized = NormalizeVolumeWheelStepPercent(value);
-        if (Math.Abs(_volumeWheelStepPercent - normalized) < 0.000001)
+        if (_playback.SetVolumeWheelStepPercent(value))
         {
-            return;
+            StateChanged?.Invoke();
         }
-
-        _volumeWheelStepPercent = normalized;
-        SavePreferences();
-        StateChanged?.Invoke();
     }
 
     public void ToggleMute()
     {
-        _playbackEngine.ToggleMute();
-        SavePreferences();
+        _playback.ToggleMute();
     }
 
     public void ToggleShuffle()
     {
-        _playbackEngine.ToggleShuffle();
-        SavePreferences();
+        _playback.ToggleShuffle();
         Notification?.Invoke(new UserNotification(
             Shuffle ? "已开启随机播放" : "已关闭随机播放"));
     }
 
     public void CycleRepeatMode()
     {
-        _playbackEngine.CycleRepeatMode();
-        SavePreferences();
+        _playback.CycleRepeatMode();
         Notification?.Invoke(new UserNotification(RepeatModeLabel));
     }
 
     public void SetThemeMode(AppThemeMode mode)
     {
-        if (_themeMode == mode)
+        if (_appearance.SetThemeMode(mode))
         {
-            return;
+            SavePreferences();
+            StateChanged?.Invoke();
         }
-
-        _themeMode = mode;
-        SavePreferences();
-        StateChanged?.Invoke();
     }
 
     public void SetTransparencyEnabled(bool enabled)
     {
-        if (_transparencyEnabled == enabled)
+        if (_appearance.SetTransparencyEnabled(enabled))
         {
-            return;
+            SavePreferences();
+            StateChanged?.Invoke();
         }
-
-        _transparencyEnabled = enabled;
-        SavePreferences();
-        StateChanged?.Invoke();
     }
 
     public void SetAccentColor(string? colorHex)
     {
-        var normalized = AccentColorPalette.NormalizeHex(colorHex);
-        if (string.Equals(_accentColorHex, normalized, StringComparison.Ordinal))
+        if (_appearance.SetAccentColor(colorHex))
         {
-            return;
+            SavePreferences();
+            StateChanged?.Invoke();
         }
-
-        _accentColorHex = normalized;
-        SavePreferences();
-        StateChanged?.Invoke();
     }
 
     public void SavePlaybackState()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _playbackStateService.Save(new AppPlaybackState
-        {
-            CurrentTrackId = ParseTrackId(_playbackEngine.CurrentTrack?.Id),
-            PositionSeconds = Math.Max(0, _playbackEngine.Position.TotalSeconds)
-        });
-        _lastStateSaveAt = DateTimeOffset.UtcNow;
+        _playback.SavePlaybackState();
     }
 
     public void SavePreferences()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _preferencesService.Save(new AppPreferences
-        {
-            RepeatMode = _playbackEngine.RepeatMode,
-            Shuffle = _playbackEngine.Shuffle,
-            Volume = _playbackEngine.Volume,
-            IsMuted = _playbackEngine.IsMuted,
-            VolumeWheelStepPercent = _volumeWheelStepPercent,
-            ThemeMode = _themeMode,
-            TransparencyEnabled = _transparencyEnabled,
-            AccentColorHex = _accentColorHex
-        });
+        _playback.SavePreferences();
     }
 
     public void SaveState()
     {
-        SavePlaybackState();
-        SavePreferences();
+        _playback.SaveState();
     }
 
     public void Dispose()
@@ -517,47 +400,41 @@ public sealed class PlayerViewModel : IDisposable
             return;
         }
 
-        _coverCancellation.Cancel();
-        SaveState();
         _disposed = true;
-        _playbackEngine.Dispose();
+        _library.Changed -= OnLibraryChanged;
+        _coverScheduler.CoverLoaded -= OnCoverLoaded;
+        _playback.StateChanged -= OnPlaybackStateChanged;
+        _playback.TrackOpened -= OnPlaybackTrackOpened;
+        _playback.DurationUpdated -= OnPlaybackDurationUpdated;
+        _playback.OpenFailed -= OnPlaybackOpenFailed;
+        _playback.PlaybackFailed -= OnPlaybackPlaybackFailed;
+        _coverScheduler.Dispose();
+        _playback.Dispose();
     }
 
-    private void RebuildFilteredTracks()
+    private void SyncPlaybackQueue()
     {
-        IEnumerable<TrackItem> matches = _tracks;
-        if (!string.IsNullOrWhiteSpace(_searchQuery))
-        {
-            matches = matches.Where(track =>
-                track.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || track.FileName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || track.RelativePath.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || track.Extension.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
-        }
-
-        _filteredTracks.Clear();
-        foreach (var track in matches)
-        {
-            _filteredTracks.Add(track);
-        }
-
-        LibraryChanged?.Invoke();
+        _playback.SetQueue(
+            _library.Tracks.Select(track => track.Data).ToArray());
     }
 
-    private static double NormalizeVolumeWheelStepPercent(double value)
+    private void OnLibraryChanged()
     {
-        if (double.IsNaN(value) || double.IsInfinity(value))
+        if (!_disposed)
         {
-            return AppPreferences.DefaultVolumeWheelStepPercent;
+            LibraryChanged?.Invoke();
         }
-
-        return Math.Clamp(
-            value,
-            AppPreferences.MinimumVolumeWheelStepPercent,
-            AppPreferences.MaximumVolumeWheelStepPercent);
     }
 
-    private void OnPlaybackEngineStateChanged()
+    private void OnCoverLoaded(TrackItem track)
+    {
+        if (!_disposed && ReferenceEquals(track, _currentTrack))
+        {
+            StateChanged?.Invoke();
+        }
+    }
+
+    private void OnPlaybackStateChanged()
     {
         if (_disposed)
         {
@@ -568,51 +445,7 @@ public sealed class PlayerViewModel : IDisposable
         StateChanged?.Invoke();
     }
 
-    private void OnPlaybackEngineStateSaveRequested()
-    {
-        if (!_disposed)
-        {
-            SavePlaybackState();
-        }
-    }
-
-    private void OnPlaybackEnginePlayingChanged(bool isPlaying)
-    {
-        if (!_disposed && !isPlaying)
-        {
-            SavePlaybackState();
-        }
-    }
-
-    private void OnPlaybackEnginePositionUpdated(TimeSpan position)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (DateTimeOffset.UtcNow - _lastStateSaveAt >= TimeSpan.FromSeconds(5))
-        {
-            SavePlaybackState();
-        }
-    }
-
-    private void OnPlaybackEngineTrackOpened(TrackData data, TimeSpan duration)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var track = FindTrackItem(data.Id);
-        if (track is not null)
-        {
-            track.SetDuration(duration);
-            _ = EnsureCoverAsync(track, allowShellFallback: false);
-        }
-    }
-
-    private void OnPlaybackEngineDurationUpdated(
+    private void OnPlaybackTrackOpened(
         TrackData data,
         TimeSpan duration)
     {
@@ -621,10 +454,25 @@ public sealed class PlayerViewModel : IDisposable
             return;
         }
 
-        FindTrackItem(data.Id)?.SetDuration(duration);
+        var track = _library.FindById(data.Id);
+        if (track is not null)
+        {
+            track.SetDuration(duration);
+            _coverScheduler.EnsureLoad(track, allowShellFallback: false);
+        }
     }
 
-    private void OnPlaybackEngineOpenFailed(
+    private void OnPlaybackDurationUpdated(
+        TrackData data,
+        TimeSpan duration)
+    {
+        if (!_disposed)
+        {
+            _library.FindById(data.Id)?.SetDuration(duration);
+        }
+    }
+
+    private void OnPlaybackOpenFailed(
         TrackData track,
         Exception exception)
     {
@@ -639,7 +487,7 @@ public sealed class PlayerViewModel : IDisposable
             IsError: true));
     }
 
-    private void OnPlaybackEnginePlaybackFailed(
+    private void OnPlaybackPlaybackFailed(
         string message,
         TrackData? track)
     {
@@ -657,227 +505,12 @@ public sealed class PlayerViewModel : IDisposable
 
     private void SynchronizeCurrentTrack()
     {
-        var currentId = _playbackEngine.CurrentTrack?.Id;
+        var currentId = _playback.CurrentTrack?.Id;
         if (string.Equals(_currentTrack?.Id, currentId, StringComparison.Ordinal))
         {
             return;
         }
 
-        _currentTrack = currentId is null
-            ? null
-            : FindTrackItem(currentId);
-    }
-
-    private TrackItem? FindTrackItem(string trackId)
-    {
-        return _tracks.FirstOrDefault(track =>
-            string.Equals(track.Id, trackId, StringComparison.Ordinal));
-    }
-
-    private static ulong? ParseTrackId(string? trackId)
-    {
-        return ulong.TryParse(
-            trackId,
-            NumberStyles.None,
-            CultureInfo.InvariantCulture,
-            out var parsedTrackId)
-            ? parsedTrackId
-            : null;
-    }
-
-    private void RaiseAll()
-    {
-        LibraryChanged?.Invoke();
-        StateChanged?.Invoke();
-    }
-
-    private void QueueCoverLoads(
-        IEnumerable<TrackItem> tracks,
-        TrackItem? priorityTrack = null,
-        bool allowShellFallback = true)
-    {
-        if (priorityTrack is not null)
-        {
-            _ = EnsureCoverAsync(priorityTrack, allowShellFallback);
-        }
-
-        foreach (var track in tracks)
-        {
-            if (!ReferenceEquals(track, priorityTrack))
-            {
-                _ = EnsureCoverAsync(track, allowShellFallback);
-            }
-        }
-    }
-
-    private async Task EnsureCoverAsync(
-        TrackItem track,
-        bool allowShellFallback = true)
-    {
-        if (_disposed
-            || track.HasCover
-            || !_coverLoads.Add(track))
-        {
-            return;
-        }
-
-        using var trackCancellation = new CancellationTokenSource();
-        _coverTrackCancellations[track] = trackCancellation;
-        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            _coverCancellation.Token,
-            trackCancellation.Token);
-        var cancellationToken = linkedCancellation.Token;
-        try
-        {
-            await _coverGate.WaitAsync(cancellationToken);
-            try
-            {
-                if (_disposed
-                    || cancellationToken.IsCancellationRequested
-                    || track.HasCover
-                    || !_tracks.Contains(track))
-                {
-                    return;
-                }
-
-                var cachedCover = await TryLoadCachedCoverAsync(
-                    track,
-                    cancellationToken);
-                if (cachedCover is not null)
-                {
-                    if (_disposed
-                        || cancellationToken.IsCancellationRequested
-                        || !_tracks.Contains(track))
-                    {
-                        return;
-                    }
-
-                    track.SetCover(cachedCover);
-                    AppLog.Info($"Loaded cached cover for {track.FileName}.");
-                    if (ReferenceEquals(track, _currentTrack))
-                    {
-                        StateChanged?.Invoke();
-                    }
-
-                    return;
-                }
-
-                if (!allowShellFallback)
-                {
-                    return;
-                }
-
-                var file = await StorageFile.GetFileFromPathAsync(track.FilePath);
-                var thumbnail = await file.GetThumbnailAsync(
-                    ThumbnailMode.MusicView,
-                    CoverDecodeWidth,
-                    ThumbnailOptions.ResizeThumbnail);
-
-                if (thumbnail is null
-                    || thumbnail.Type != ThumbnailType.Image
-                    || thumbnail.Size == 0)
-                {
-                    return;
-                }
-
-                using (thumbnail)
-                {
-                    thumbnail.Seek(0);
-                    var bitmap = new BitmapImage
-                    {
-                        DecodePixelWidth = (int)CoverDecodeWidth
-                    };
-                    await bitmap.SetSourceAsync(thumbnail);
-
-                    if (_disposed
-                        || cancellationToken.IsCancellationRequested
-                        || !_tracks.Contains(track))
-                    {
-                        return;
-                    }
-
-                    await _coverCacheService.SaveThumbnailAsync(
-                        track.Id,
-                        thumbnail,
-                        cancellationToken);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    track.SetCover(bitmap);
-                    AppLog.Info($"Loaded cover for {track.FileName}.");
-                    if (ReferenceEquals(track, _currentTrack))
-                    {
-                        StateChanged?.Invoke();
-                    }
-                }
-            }
-            finally
-            {
-                _coverGate.Release();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            AppLog.Error($"Unable to load cover for {track.FileName}.", exception);
-        }
-        finally
-        {
-            _coverLoads.Remove(track);
-            if (_coverTrackCancellations.TryGetValue(
-                    track,
-                    out var registeredCancellation)
-                && ReferenceEquals(registeredCancellation, trackCancellation))
-            {
-                _coverTrackCancellations.Remove(track);
-            }
-        }
-    }
-
-    private void CancelCoverLoad(TrackItem track)
-    {
-        if (_coverTrackCancellations.TryGetValue(track, out var cancellation))
-        {
-            try
-            {
-                cancellation.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-    }
-
-    private async Task<BitmapImage?> TryLoadCachedCoverAsync(
-        TrackItem track,
-        CancellationToken cancellationToken)
-    {
-        if (!_coverCacheService.TryGetExistingPath(track.Id, out var cachePath))
-        {
-            return null;
-        }
-
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var file = await StorageFile.GetFileFromPathAsync(cachePath);
-            using var stream = await file.OpenReadAsync();
-            cancellationToken.ThrowIfCancellationRequested();
-            var bitmap = new BitmapImage
-            {
-                DecodePixelWidth = (int)CoverDecodeWidth
-            };
-            await bitmap.SetSourceAsync(stream);
-            return bitmap;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            AppLog.Error($"Unable to load cached cover for {track.FileName}.", exception);
-            return null;
-        }
+        _currentTrack = _library.FindById(currentId);
     }
 }
