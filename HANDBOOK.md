@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-30
-> 适用版本：`0.1.0-alpha.15`（早期开发阶段）
+> 适用版本：`0.1.0-beta.1`（Beta 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -164,7 +164,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-alpha.15 · 早期开发阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-beta.1 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -234,7 +234,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-alpha.15</Version>
+<Version>0.1.0-beta.1</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -932,7 +932,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-alpha.15` 信息版本和早期开发阶段标识。
+- MicaTune、产品说明、`0.1.0-beta.1` 信息版本和 Beta 测试阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -1766,11 +1766,12 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 - 不再读取或迁移数据根目录下的 `library.json`、`playback-state.json`、`micatune.log`。
 - 运行时服务只使用 `userdata/playlists/library.cfg`、`cache/playback-states.cfg`、`userdata/config/autoexec.cfg` 和 `cache/micatune.log`。
 - 若根目录仍残留旧版文件，它们不会被读取、改写或删除；缺少新结构文件时，启动流程会静默创建默认新文件。
-- 当前 Alpha 兼容策略不提供旧布局自动迁移；旧文件保持原样，需要保留旧数据时只能手动转换或重新添加音频。
+- 当前兼容策略不提供旧布局自动迁移；旧文件保持原样，需要保留旧数据时只能手动转换或重新添加音频。
 
-### 13.9 Alpha 兼容策略与旧文件处理
+### 13.9 Beta 阶段兼容策略与旧文件处理
 
-- `0.1.0-alpha.*` 阶段不提供跨版本兼容性保证；schema、命令语义和默认数据可以直接调整，不要求为旧 alpha 数据增加迁移层。
+- `0.1.0-alpha.*` 已完成历史使命，不提供跨版本兼容性保证；schema、命令语义和默认数据在 alpha 阶段可直接调整，不要求为旧 alpha 数据增加迁移层。
+- `0.1.0-beta.1` 起进入功能冻结与稳定化阶段：不再主动改变 CFG schema、外部行为、默认值或数据职责；必要的破坏性缺陷修复必须明确记录、完成回归验证，并作为 Beta 兼容变化处理。
 - `playback-states.json`、`autoexec.json` 与 `library.json` 不再读取、迁移或写入；若它们已经存在，应用会保持原文件不变并直接创建或使用当前 CFG。
 - `library.cfg v1` 按不支持版本处理并回退为空库，加载阶段不覆盖；用户后续修改曲库时会保存为 v2。
 - CFG schema 版本按文件类型独立维护；当前 `autoexec.cfg` 与 `playback-states.cfg` 为 v1，`library.cfg` 为 v2。
@@ -2211,7 +2212,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-alpha.15` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.1` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2310,7 +2311,7 @@ artifacts/
 - 新字段必须有安全默认值。
 - 避免修改已有字段含义。
 - 播放状态缓存与用户偏好必须分别写入 `cache/playback-states.cfg` 和 `userdata/config/autoexec.cfg`，不得跨文件混写。
-- `0.1.0-alpha.*` 阶段可以推翻旧 schema，不要求兼容层或迁移；`0.1.0` 正式版发布后，正式版立下的 CFG 格式、语义和行为成为后续版本的兼容基线。
+- `0.1.0-alpha.*` 阶段可以推翻旧 schema；`0.1.0-beta.*` 阶段功能冻结，不再主动改变现有 CFG schema、语义和行为，仅允许为 beta 阻塞缺陷提供受控修复；`0.1.0` 正式版发布后，正式版立下的 CFG 格式、语义和行为成为后续版本的兼容基线。
 - 用当前 CFG 做缺省字段、未知命令、重复命令、损坏文件、版本不兼容、往返一致和事务失败回退验证；旧版根目录布局、结构化 JSON 与 `library.cfg v1` 均应保持原样且不参与读取。
 
 ### 17.5 调试数据目录
@@ -2423,12 +2424,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-alpha.15` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-beta.1` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-alpha.15` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-beta.1` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-alpha.15` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-beta.1` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2782,8 +2783,18 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `ContentThemeTransition` 的时长、缓动、透明度和速度由 WinUI 内部管理，公开 API 不提供调参入口；当前应用只控制偏移、方向与是否启用。
 - 隔离数据目录下的真实窗口 UI Automation 走通音乐库、正在播放、设置、外观、关于、许可及返回路径。许可文档切换的截帧分析确认内容向上移动并逐渐显现（文本顶部约 `y=179 → 177 → 175 → 173`）。
 - 应用与 Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-alpha.15`；Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-alpha.15`。
+- `v0.1.0-alpha.15` 标签已创建并推送，并作为无附件的 source-only Release 发布；没有便携包、安装包或校验文件附件。
 - Debug/Release 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 234）。
 - 长期可选的方案 B（`Frame + NavigationThemeTransition + SlideNavigationTransitionInfo`）未实现；当前仅在代码结构上保留独立的 `PageTransitionKind` 和 `CreatePageTransitions` 边界，未来若方案 A 不足可再评估。
+
+### 18.35 `v0.1.0-beta.1` Beta 起始快照
+
+- 将 App/Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-beta.1`；关于页阶段文案改为“Beta 测试阶段”。
+- 功能集与 `0.1.0-alpha.15` 一致，不新增功能；Beta 阶段进入功能、数据契约和架构迁移冻结。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 234）。
+- Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-beta.1`；预发布水印资源保持启用。
+- 隔离环境 UI Automation 确认关于页运行时显示 `版本 0.1.0-beta.1 · Beta 测试阶段`。
+- 该快照不生成便携包；后续 Beta 迭代以缺陷修复、低风险优化和稳定性验证为主。
 
 ---
 
@@ -2822,7 +2833,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ### 19.3 数据结构边界
 
-- `library.cfg` 使用 `version 2`；`playback-states.cfg` 与 `autoexec.cfg` 使用 `version 1`。Alpha 阶段不保证兼容；`0.1.0` 正式版发布后，正式版建立的约定才成为兼容基线。
+- `library.cfg` 使用 `version 2`；`playback-states.cfg` 与 `autoexec.cfg` 使用 `version 1`。Beta 阶段进入稳定化，不再主动调整当前 schema 或数据职责；`0.1.0` 正式版发布后，正式版建立的约定成为后续兼容基线。
 - 旧结构化 JSON 与 `library.cfg v1` 保持原样但不读取、不迁移；当前 CFG 缺失时创建默认当前版本文件。
 - CFG 映射会拒绝不支持版本、错误参数数量、超范围或非十进制 `ulong`、重复 Root/Track ID、孤立 Track、非连续 position、空必填字段和非法标量；损坏 CFG 不被主动覆盖。
 - 特殊添加顺序下可能因 Root 不同出现重复曲目。
@@ -3149,7 +3160,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 优先级与冻结边界：
 
 - C++20 原生核心、C ABI、事务 Storage、C# 映射/事务层、三个服务、App 原生 DLL 输出和当前五套自动化测试均已落地。
-- `0.1.0-alpha.*` 阶段不保证跨版本兼容性；历史 alpha 的 schema、命令语义、默认值和迁移约定可以被直接推翻。当前没有旧 JSON 或 `library.cfg v1` 迁移层。
+- `0.1.0-alpha.*` 阶段不保证跨版本兼容性；历史 alpha 的 schema、命令语义、默认值和迁移约定可以被直接推翻。`0.1.0-beta.1` 起功能与数据契约进入稳定化，不再主动进行不兼容调整。当前没有旧 JSON 或 `library.cfg v1` 迁移层。
 - `0.1.0` 正式版发布时，正式构建确立的 CFG 语法、schema 版本、数据职责、事务语义、领域模型边界和身份规则成为后续版本的兼容基线；此后不兼容变化必须提供版本提升与迁移。
 - Parser/Serializer 的纯内存无副作用边界、Storage 事务语义、禁止系统命令执行、数据文件职责和路径层级继续作为当前实现约束。
 - 不冻结内部实现细节：C++ 容器与算法、Token/Command 的内部布局、模块内部组织、无外部契约变化的 C++20/23 升级，以及带版本且保持旧语义的 ABI 扩展均可演进。
@@ -3417,7 +3428,7 @@ C# 映射层负责语义层问题：
 - 加载链路固定为：C# 调用 `Storage.Native` 读取 → C++ `Parser` → C# 命令映射与业务校验 → 候选领域对象 → 一次性提交当前状态。
 - 保存链路固定为：C# 领域快照 → `ConfigDocument` → C++ `Serializer` → C++ `Parser` 往返校验 → C# 调用 `Storage.Native` 完成临时文件刷盘与原子替换。
 - 当前加载规则：当前 CFG 存在时按事务读取；不存在时直接创建当前版本默认 CFG。旧结构化 JSON 与旧 `library.cfg` 保持原样且不参与读取。
-- `0.1.0-alpha.*` 阶段允许直接升级文件 schema 并移除旧解析分支；不实现 alpha 版本间的兼容迁移。
+- `0.1.0-alpha.*` 阶段允许直接升级文件 schema 并移除旧解析分支；`0.1.0-beta.*` 阶段不再主动升级现有 schema，必要的缺陷修复必须保留既有有效数据并补回归测试。
 - `0.1.0` 正式版发布后，后续不兼容变化必须针对正式版建立版本提升与迁移验收。
 - 回归覆盖语法错误、Unicode、引号、路径反斜杠、重复命令、版本不兼容、短写/刷盘/替换失败、事务回滚、往返一致性、`ulong` 边界、ID 复用、position 连续性、封面缓存清理和歌单重复名称。
 - 便携发布必须显式携带或静态链接原生运行库依赖，打包脚本校验新原生 DLL，并确认解压后可以启动；不得要求用户另行安装未声明的 VC++ Runtime。
@@ -3463,6 +3474,23 @@ C# 映射层负责语义层问题：
 - 使用平台内建过渡可以删除大量 Storyboard 生命周期、HoldEnd 清理和 Transform 复位代码，降低重复进入时残留状态的风险。
 - 当前目标优先采用标准 WinUI 动效行为，不再要求逐帧复刻旧 Windows 设置采样曲线。
 - 方案 A 不满足时再评估 Frame 导航，但不应为了未来方案 B 在当前代码中同时维护两套页面宿主逻辑。
+
+### D-025：`0.1.0-beta.1` 起冻结功能与架构迁移
+
+结论：
+
+- `0.1.0-beta.1` 是 Beta 起始快照，功能集与 `0.1.0-alpha.15` 相同；Beta 阶段不再新增用户可见功能。
+- Beta 迭代只处理崩溃、数据损坏、持久化错误、播放/队列缺陷、交互异常、兼容性、稳定性和性能问题。
+- `0.1.0` Beta 阶段冻结 C++20 播放引擎、C++ AppCore 与 C++/WinRT UI 迁移；这些长期工作推迟到 `0.1.0` 正式稳定之后再评估排期。
+- 允许不改变外部行为的低风险代码优化和测试补充；不启动会引入第二套权威实现或改变数据契约的大型重构。
+- CFG schema、默认值、数据职责和既有外部行为从 Beta 阶段起原则上保持稳定；仅限于阻塞性缺陷的受控修复，并需补充回归测试和文档说明。
+- Beta 快照不提前宣称 `0.1.0` 正式版的最终兼容承诺；正式兼容基线仍由 `0.1.0` 稳定版确立。
+
+原因：
+
+- 先把 0.1.0 的功能集稳定下来，可以集中发现和修复真实缺陷，避免架构迁移与新功能同时扩大回归面。
+- 当前 C# 过渡架构与 C++20 长期目标之间的边界已记录；Beta 阶段不再承担迁移风险。
+- 先发布起始快照，再通过 `beta.2`、`beta.3` 等迭代收敛问题，比在 Alpha 中持续混合功能、动画和架构变化更容易验证。
 
 ---
 
@@ -3713,6 +3741,15 @@ C# 映射层负责语义层问题：
 - 方案 B（Frame 导航与 `SlideNavigationTransitionInfo`/`DrillInNavigationTransitionInfo`）不实现，仅作为未来可选方向保留在 `PageTransitionKind`/`CreatePageTransitions` 的独立性边界之后。
 - 在隔离数据目录下验证真实窗口完整导航路径和许可内容向上动画；应用与 Engine 版本、关于页、README、HANDBOOK 同步到 `0.1.0-alpha.15`。
 
+### 阶段二十三：v0.1.0-beta.1 Beta 起始快照
+
+收束：
+
+- 结束 `0.1.0-alpha.*` 阶段，进入 `0.1.0-beta.1`；功能集与 alpha.15 保持一致。
+- 冻结用户功能、CFG schema 与外部行为，Beta 迭代只处理缺陷修复和低风险优化。
+- 冻结 C++20 播放引擎、C++ AppCore 和 C++/WinRT UI 迁移，长期 0.x 路线推迟到 `0.1.0` 稳定后另行排期。
+- 同步 App/Engine 项目版本、关于页、README 和 HANDBOOK；完成 Debug/Release 构建与五套测试验证。
+
 ---
 
 ## 22. 常见问题
@@ -3845,7 +3882,7 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前 `0.1.0-alpha.15` 已完成 WinUI 内建页面与许可内容转场；下一项工作及其优先级不由本条长期路线自动推定。
+当前 `0.1.0-beta.1` 是 Beta 起始快照：功能、数据契约和架构边界冻结，后续 Beta 迭代只做缺陷修复、稳定性和低风险优化。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 
@@ -3897,7 +3934,7 @@ volume_wheel_step_percent 5
 
 ### 长期路线内的候选工程任务
 
-以下任务用于说明最终迁移仍需考虑哪些能力，不代表它们在 `0.1.0-alpha.15` 之后立即实施：
+以下任务用于说明最终迁移仍需考虑哪些能力，不代表它们在 `0.1.0-beta.1` 之后立即实施；这些迁移工作在 `0.1.0` 正式版稳定后另行排期：
 
 - C++/WinRT WinUI 3 最小验证工程已完成：确认 `/MT`、XAML/XBF/PRI、`x:Bind`、异步事件、自包含复制启动和 UI Automation 均可行；后续正式前端迁移沿用该工程配置与 `DispatcherQueue` 回 UI 线程约束。
 - 当前 C# `PlaybackEngine` 已由 `MicaTune.Engine.Tests` 的假 `IPlaybackBackend` 基线覆盖；后续把这些用例移植到 C++20 引擎测试，确保重写行为等价后再删除 C# 实现。
