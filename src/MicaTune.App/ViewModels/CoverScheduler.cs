@@ -108,67 +108,12 @@ internal sealed class CoverScheduler : IDisposable
             await _coverGate.WaitAsync(cancellationToken);
             try
             {
-                if (!CanLoadCover(track, cancellationToken))
+                if (CanLoadCover(track, cancellationToken))
                 {
-                    return;
-                }
-
-                var cachedCover = await TryLoadCachedCoverAsync(
-                    track,
-                    cancellationToken);
-                if (cachedCover is not null)
-                {
-                    if (!CanLoadCover(track, cancellationToken))
-                    {
-                        return;
-                    }
-
-                    track.SetCover(cachedCover);
-                    AppLog.Info($"Loaded cached cover for {track.FileName}.");
-                    CoverLoaded?.Invoke(track);
-                    return;
-                }
-
-                if (!allowShellFallback)
-                {
-                    return;
-                }
-
-                var file = await StorageFile.GetFileFromPathAsync(track.FilePath);
-                var thumbnail = await file.GetThumbnailAsync(
-                    ThumbnailMode.MusicView,
-                    CoverDecodeWidth,
-                    ThumbnailOptions.ResizeThumbnail);
-
-                if (thumbnail is null
-                    || thumbnail.Type != ThumbnailType.Image
-                    || thumbnail.Size == 0)
-                {
-                    return;
-                }
-
-                using (thumbnail)
-                {
-                    thumbnail.Seek(0);
-                    var bitmap = new BitmapImage
-                    {
-                        DecodePixelWidth = (int)CoverDecodeWidth
-                    };
-                    await bitmap.SetSourceAsync(thumbnail);
-
-                    if (!CanLoadCover(track, cancellationToken))
-                    {
-                        return;
-                    }
-
-                    await _coverCacheService.SaveThumbnailAsync(
-                        track.Id,
-                        thumbnail,
+                    await LoadCoverInsideGateAsync(
+                        track,
+                        allowShellFallback,
                         cancellationToken);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    track.SetCover(bitmap);
-                    AppLog.Info($"Loaded cover for {track.FileName}.");
-                    CoverLoaded?.Invoke(track);
                 }
             }
             finally
@@ -194,6 +139,86 @@ internal sealed class CoverScheduler : IDisposable
                 _coverTrackCancellations.Remove(track);
             }
         }
+    }
+
+    private async Task LoadCoverInsideGateAsync(
+        TrackItem track,
+        bool allowShellFallback,
+        CancellationToken cancellationToken)
+    {
+        var cachedCover = await TryLoadCachedCoverAsync(
+            track,
+            cancellationToken);
+        if (cachedCover is not null)
+        {
+            if (CanLoadCover(track, cancellationToken))
+            {
+                PublishCover(
+                    track,
+                    cachedCover,
+                    $"Loaded cached cover for {track.FileName}.");
+            }
+
+            return;
+        }
+
+        if (allowShellFallback)
+        {
+            await LoadShellCoverAsync(track, cancellationToken);
+        }
+    }
+
+    private async Task LoadShellCoverAsync(
+        TrackItem track,
+        CancellationToken cancellationToken)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(track.FilePath);
+        var thumbnail = await file.GetThumbnailAsync(
+            ThumbnailMode.MusicView,
+            CoverDecodeWidth,
+            ThumbnailOptions.ResizeThumbnail);
+
+        if (thumbnail is null
+            || thumbnail.Type != ThumbnailType.Image
+            || thumbnail.Size == 0)
+        {
+            return;
+        }
+
+        using (thumbnail)
+        {
+            thumbnail.Seek(0);
+            var bitmap = new BitmapImage
+            {
+                DecodePixelWidth = (int)CoverDecodeWidth
+            };
+            await bitmap.SetSourceAsync(thumbnail);
+
+            if (!CanLoadCover(track, cancellationToken))
+            {
+                return;
+            }
+
+            await _coverCacheService.SaveThumbnailAsync(
+                track.Id,
+                thumbnail,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            PublishCover(
+                track,
+                bitmap,
+                $"Loaded cover for {track.FileName}.");
+        }
+    }
+
+    private void PublishCover(
+        TrackItem track,
+        BitmapImage cover,
+        string logMessage)
+    {
+        track.SetCover(cover);
+        AppLog.Info(logMessage);
+        CoverLoaded?.Invoke(track);
     }
 
     private bool CanLoadCover(

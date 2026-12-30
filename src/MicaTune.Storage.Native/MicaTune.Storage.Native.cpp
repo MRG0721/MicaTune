@@ -179,6 +179,167 @@ namespace
         return (target.parent_path() / name).wstring();
     }
 
+    bool OpenFileForRead(
+        const std::wstring& fullPath,
+        HANDLE& file,
+        std::uint32_t& win32Error) noexcept
+    {
+        file = CreateFileW(
+            fullPath.c_str(),
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_DELETE,
+            nullptr,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
+            nullptr);
+        if (file != INVALID_HANDLE_VALUE)
+        {
+            return true;
+        }
+
+        win32Error = GetLastError();
+        return false;
+    }
+
+    bool ReadFileContents(
+        HANDLE file,
+        std::uint8_t* buffer,
+        std::uint64_t byteSize,
+        std::int32_t& errorCode,
+        std::uint32_t& win32Error,
+        std::string_view& errorMessage) noexcept
+    {
+        std::uint64_t remaining = byteSize;
+        std::uint8_t* cursor = buffer;
+        while (remaining > 0)
+        {
+            const auto chunk = static_cast<DWORD>(
+                std::min<std::uint64_t>(
+                    remaining,
+                    std::numeric_limits<DWORD>::max()));
+            DWORD bytesRead = 0;
+            if (!ReadFile(file, cursor, chunk, &bytesRead, nullptr))
+            {
+                errorCode = MT_STORAGE_READ_FAILED;
+                win32Error = GetLastError();
+                errorMessage = "Unable to read the complete file.";
+                return false;
+            }
+
+            if (bytesRead == 0)
+            {
+                errorCode = MT_STORAGE_READ_FAILED;
+                win32Error = ERROR_HANDLE_EOF;
+                errorMessage = "The file ended before the expected size was read.";
+                return false;
+            }
+
+            remaining -= bytesRead;
+            cursor += bytesRead;
+        }
+
+        return true;
+    }
+
+    std::int32_t ReadOpenedFile(
+        HANDLE file,
+        std::uint8_t** outData,
+        std::uint64_t* outSize,
+        MtStorageResult* outResult)
+    {
+        LARGE_INTEGER fileSize{};
+        if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+        {
+            const auto nativeError = GetLastError();
+            CloseHandle(file);
+            SetResult(
+                outResult,
+                MT_STORAGE_READ_FAILED,
+                nativeError,
+                "Unable to determine the file size.");
+            return MT_STORAGE_READ_FAILED;
+        }
+
+        const auto byteSize = static_cast<std::uint64_t>(fileSize.QuadPart);
+        if (byteSize > static_cast<std::uint64_t>(
+            std::numeric_limits<std::size_t>::max()))
+        {
+            CloseHandle(file);
+            SetResult(
+                outResult,
+                MT_STORAGE_FILE_TOO_LARGE,
+                ERROR_FILE_TOO_LARGE,
+                "The file is too large for the current process.");
+            return MT_STORAGE_FILE_TOO_LARGE;
+        }
+
+        if (byteSize == 0)
+        {
+            if (!CloseHandle(file))
+            {
+                const auto nativeError = GetLastError();
+                SetResult(
+                    outResult,
+                    MT_STORAGE_CLOSE_FAILED,
+                    nativeError,
+                    "Unable to close the file.");
+                return MT_STORAGE_CLOSE_FAILED;
+            }
+
+            return MT_STORAGE_OK;
+        }
+
+        auto* buffer = static_cast<std::uint8_t*>(
+            std::malloc(static_cast<std::size_t>(byteSize)));
+        if (buffer == nullptr)
+        {
+            CloseHandle(file);
+            SetResult(
+                outResult,
+                MT_STORAGE_OUT_OF_MEMORY,
+                ERROR_NOT_ENOUGH_MEMORY,
+                "Unable to allocate memory for the file contents.");
+            return MT_STORAGE_OUT_OF_MEMORY;
+        }
+
+        std::int32_t readError = MT_STORAGE_OK;
+        std::uint32_t readWin32Error = 0;
+        std::string_view readErrorMessage;
+        if (!ReadFileContents(
+            file,
+            buffer,
+            byteSize,
+            readError,
+            readWin32Error,
+            readErrorMessage))
+        {
+            std::free(buffer);
+            CloseHandle(file);
+            SetResult(
+                outResult,
+                readError,
+                readWin32Error,
+                readErrorMessage);
+            return readError;
+        }
+
+        if (!CloseHandle(file))
+        {
+            const auto nativeError = GetLastError();
+            std::free(buffer);
+            SetResult(
+                outResult,
+                MT_STORAGE_CLOSE_FAILED,
+                nativeError,
+                "Unable to close the file after reading.");
+            return MT_STORAGE_CLOSE_FAILED;
+        }
+
+        *outData = buffer;
+        *outSize = byteSize;
+        return MT_STORAGE_OK;
+    }
+
     std::int32_t ReadAllBytes(
         const std::uint8_t* pathUtf8,
         std::uint64_t pathLength,
@@ -230,17 +391,9 @@ namespace
             return MT_STORAGE_OPEN_READ_FAILED;
         }
 
-        HANDLE file = CreateFileW(
-            fullPath.c_str(),
-            GENERIC_READ,
-            FILE_SHARE_READ | FILE_SHARE_DELETE,
-            nullptr,
-            OPEN_EXISTING,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-            nullptr);
-        if (file == INVALID_HANDLE_VALUE)
+        HANDLE file = INVALID_HANDLE_VALUE;
+        if (!OpenFileForRead(fullPath, file, nativeError))
         {
-            nativeError = GetLastError();
             SetResult(
                 outResult,
                 MT_STORAGE_OPEN_READ_FAILED,
@@ -249,114 +402,177 @@ namespace
             return MT_STORAGE_OPEN_READ_FAILED;
         }
 
-        LARGE_INTEGER fileSize{};
-        if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
-        {
-            nativeError = GetLastError();
-            CloseHandle(file);
-            SetResult(
-                outResult,
-                MT_STORAGE_READ_FAILED,
-                nativeError,
-                "Unable to determine the file size.");
-            return MT_STORAGE_READ_FAILED;
-        }
+        return ReadOpenedFile(file, outData, outSize, outResult);
+    }
 
-        const auto byteSize = static_cast<std::uint64_t>(fileSize.QuadPart);
-        if (byteSize > static_cast<std::uint64_t>(
-            std::numeric_limits<std::size_t>::max()))
+    bool CreateTemporaryFile(
+        const std::filesystem::path& target,
+        std::wstring& temporaryPath,
+        HANDLE& temporaryFile,
+        std::uint32_t& win32Error)
+    {
+        temporaryFile = INVALID_HANDLE_VALUE;
+        for (int attempt = 0; attempt < 32; ++attempt)
         {
-            CloseHandle(file);
-            SetResult(
-                outResult,
-                MT_STORAGE_FILE_TOO_LARGE,
-                ERROR_FILE_TOO_LARGE,
-                "The file is too large for the current process.");
-            return MT_STORAGE_FILE_TOO_LARGE;
-        }
-
-        if (byteSize == 0)
-        {
-            if (!CloseHandle(file))
+            const auto sequence = g_tempCounter.fetch_add(1);
+            temporaryPath = MakeTemporaryPath(target, sequence);
+            temporaryFile = CreateFileW(
+                temporaryPath.c_str(),
+                GENERIC_WRITE,
+                0,
+                nullptr,
+                CREATE_NEW,
+                FILE_ATTRIBUTE_NORMAL,
+                nullptr);
+            if (temporaryFile != INVALID_HANDLE_VALUE)
             {
-                nativeError = GetLastError();
-                SetResult(
-                    outResult,
-                    MT_STORAGE_CLOSE_FAILED,
-                    nativeError,
-                    "Unable to close the file.");
-                return MT_STORAGE_CLOSE_FAILED;
+                return true;
             }
 
-            return MT_STORAGE_OK;
+            win32Error = GetLastError();
+            if (win32Error != ERROR_FILE_EXISTS
+                && win32Error != ERROR_ALREADY_EXISTS)
+            {
+                break;
+            }
         }
 
-        auto* buffer = static_cast<std::uint8_t*>(
-            std::malloc(static_cast<std::size_t>(byteSize)));
-        if (buffer == nullptr)
+        if (win32Error == 0)
         {
-            CloseHandle(file);
-            SetResult(
-                outResult,
-                MT_STORAGE_OUT_OF_MEMORY,
-                ERROR_NOT_ENOUGH_MEMORY,
-                "Unable to allocate memory for the file contents.");
-            return MT_STORAGE_OUT_OF_MEMORY;
+            win32Error = GetLastError();
         }
 
-        std::uint64_t remaining = byteSize;
-        std::uint8_t* cursor = buffer;
+        return false;
+    }
+
+    void WriteFileContents(
+        HANDLE file,
+        const std::uint8_t* data,
+        std::uint64_t dataSize,
+        std::int32_t& errorCode,
+        std::uint32_t& win32Error,
+        std::string_view& errorMessage) noexcept
+    {
+        std::uint64_t remaining = dataSize;
+        const std::uint8_t* cursor = data;
         while (remaining > 0)
         {
             const auto chunk = static_cast<DWORD>(
                 std::min<std::uint64_t>(
                     remaining,
                     std::numeric_limits<DWORD>::max()));
-            DWORD bytesRead = 0;
-            if (!ReadFile(file, cursor, chunk, &bytesRead, nullptr))
+            DWORD bytesWritten = 0;
+            if (!WriteFile(
+                file,
+                cursor,
+                chunk,
+                &bytesWritten,
+                nullptr))
             {
-                nativeError = GetLastError();
-                std::free(buffer);
-                CloseHandle(file);
-                SetResult(
-                    outResult,
-                    MT_STORAGE_READ_FAILED,
-                    nativeError,
-                    "Unable to read the complete file.");
-                return MT_STORAGE_READ_FAILED;
+                errorCode = MT_STORAGE_WRITE_FAILED;
+                win32Error = GetLastError();
+                errorMessage = "Unable to write the complete temporary file.";
+                return;
             }
 
-            if (bytesRead == 0)
+            if (bytesWritten == 0)
             {
-                std::free(buffer);
-                CloseHandle(file);
-                SetResult(
-                    outResult,
-                    MT_STORAGE_READ_FAILED,
-                    ERROR_HANDLE_EOF,
-                    "The file ended before the expected size was read.");
-                return MT_STORAGE_READ_FAILED;
+                errorCode = MT_STORAGE_WRITE_FAILED;
+                win32Error = ERROR_WRITE_FAULT;
+                errorMessage = "The temporary file write made no progress.";
+                return;
             }
 
-            remaining -= bytesRead;
-            cursor += bytesRead;
+            remaining -= bytesWritten;
+            cursor += bytesWritten;
+        }
+    }
+
+    void FlushAndCloseTemporaryFile(
+        HANDLE file,
+        std::int32_t& errorCode,
+        std::uint32_t& win32Error,
+        std::string_view& errorMessage) noexcept
+    {
+        if (errorCode == MT_STORAGE_OK && !FlushFileBuffers(file))
+        {
+            errorCode = MT_STORAGE_FLUSH_FAILED;
+            win32Error = GetLastError();
+            errorMessage = "Unable to flush the temporary file to disk.";
         }
 
-        if (!CloseHandle(file))
+        if (!CloseHandle(file) && errorCode == MT_STORAGE_OK)
         {
-            nativeError = GetLastError();
-            std::free(buffer);
+            errorCode = MT_STORAGE_CLOSE_FAILED;
+            win32Error = GetLastError();
+            errorMessage = "Unable to close the temporary file.";
+        }
+    }
+
+    void CommitTemporaryFile(
+        const std::filesystem::path& target,
+        const std::wstring& temporaryPath,
+        std::int32_t& errorCode,
+        std::uint32_t& win32Error,
+        std::string_view& errorMessage) noexcept
+    {
+        const auto attributes = GetFileAttributesW(target.c_str());
+        const auto targetExists = attributes != INVALID_FILE_ATTRIBUTES;
+        if (!targetExists)
+        {
+            const auto attributesError = GetLastError();
+            if (attributesError != ERROR_FILE_NOT_FOUND
+                && attributesError != ERROR_PATH_NOT_FOUND)
+            {
+                errorCode = MT_STORAGE_REPLACE_FAILED;
+                win32Error = attributesError;
+                errorMessage = "Unable to inspect the target path before replacement.";
+            }
+            else if (!MoveFileExW(
+                temporaryPath.c_str(),
+                target.c_str(),
+                MOVEFILE_WRITE_THROUGH))
+            {
+                errorCode = MT_STORAGE_REPLACE_FAILED;
+                win32Error = GetLastError();
+                errorMessage = "Unable to atomically move the temporary file into place.";
+            }
+        }
+        else if (!ReplaceFileW(
+            target.c_str(),
+            temporaryPath.c_str(),
+            nullptr,
+            REPLACEFILE_WRITE_THROUGH,
+            nullptr,
+            nullptr))
+        {
+            errorCode = MT_STORAGE_REPLACE_FAILED;
+            win32Error = GetLastError();
+            errorMessage = "Unable to atomically replace the target file.";
+        }
+    }
+
+    std::int32_t FailTransaction(
+        MtStorageResult* outResult,
+        const std::wstring& temporaryPath,
+        std::int32_t errorCode,
+        std::uint32_t win32Error,
+        std::string_view errorMessage) noexcept
+    {
+        const auto cleanupSucceeded =
+            DeleteFileW(temporaryPath.c_str()) != FALSE;
+        if (!cleanupSucceeded && GetLastError() != ERROR_FILE_NOT_FOUND)
+        {
             SetResult(
                 outResult,
-                MT_STORAGE_CLOSE_FAILED,
-                nativeError,
-                "Unable to close the file after reading.");
-            return MT_STORAGE_CLOSE_FAILED;
+                errorCode,
+                win32Error,
+                "The transaction failed and temporary file cleanup also failed.");
+            return errorCode;
         }
 
-        *outData = buffer;
-        *outSize = byteSize;
-        return MT_STORAGE_OK;
+        SetResult(outResult, errorCode, win32Error, errorMessage);
+        return errorCode;
     }
 
     std::int32_t WriteBytesAtomic(
@@ -422,38 +638,12 @@ namespace
 
         std::wstring temporaryPath;
         HANDLE temporaryFile = INVALID_HANDLE_VALUE;
-        for (int attempt = 0; attempt < 32; ++attempt)
+        if (!CreateTemporaryFile(
+            target,
+            temporaryPath,
+            temporaryFile,
+            nativeError))
         {
-            const auto sequence = g_tempCounter.fetch_add(1);
-            temporaryPath = MakeTemporaryPath(target, sequence);
-            temporaryFile = CreateFileW(
-                temporaryPath.c_str(),
-                GENERIC_WRITE,
-                0,
-                nullptr,
-                CREATE_NEW,
-                FILE_ATTRIBUTE_NORMAL,
-                nullptr);
-            if (temporaryFile != INVALID_HANDLE_VALUE)
-            {
-                break;
-            }
-
-            nativeError = GetLastError();
-            if (nativeError != ERROR_FILE_EXISTS
-                && nativeError != ERROR_ALREADY_EXISTS)
-            {
-                break;
-            }
-        }
-
-        if (temporaryFile == INVALID_HANDLE_VALUE)
-        {
-            if (nativeError == 0)
-            {
-                nativeError = GetLastError();
-            }
-
             SetResult(
                 outResult,
                 MT_STORAGE_CREATE_TEMP_FAILED,
@@ -466,115 +656,38 @@ namespace
         std::uint32_t transactionWin32Error = 0;
         std::string_view transactionMessage;
 
-        std::uint64_t remaining = dataSize;
-        const std::uint8_t* cursor = data;
-        while (remaining > 0)
-        {
-            const auto chunk = static_cast<DWORD>(
-                std::min<std::uint64_t>(
-                    remaining,
-                    std::numeric_limits<DWORD>::max()));
-            DWORD bytesWritten = 0;
-            if (!WriteFile(
-                temporaryFile,
-                cursor,
-                chunk,
-                &bytesWritten,
-                nullptr))
-            {
-                transactionError = MT_STORAGE_WRITE_FAILED;
-                transactionWin32Error = GetLastError();
-                transactionMessage = "Unable to write the complete temporary file.";
-                break;
-            }
-
-            if (bytesWritten == 0)
-            {
-                transactionError = MT_STORAGE_WRITE_FAILED;
-                transactionWin32Error = ERROR_WRITE_FAULT;
-                transactionMessage = "The temporary file write made no progress.";
-                break;
-            }
-
-            remaining -= bytesWritten;
-            cursor += bytesWritten;
-        }
-
-        if (transactionError == MT_STORAGE_OK
-            && !FlushFileBuffers(temporaryFile))
-        {
-            transactionError = MT_STORAGE_FLUSH_FAILED;
-            transactionWin32Error = GetLastError();
-            transactionMessage = "Unable to flush the temporary file to disk.";
-        }
-
-        if (!CloseHandle(temporaryFile)
-            && transactionError == MT_STORAGE_OK)
-        {
-            transactionError = MT_STORAGE_CLOSE_FAILED;
-            transactionWin32Error = GetLastError();
-            transactionMessage = "Unable to close the temporary file.";
-        }
+        WriteFileContents(
+            temporaryFile,
+            data,
+            dataSize,
+            transactionError,
+            transactionWin32Error,
+            transactionMessage);
+        FlushAndCloseTemporaryFile(
+            temporaryFile,
+            transactionError,
+            transactionWin32Error,
+            transactionMessage);
         temporaryFile = INVALID_HANDLE_VALUE;
 
         if (transactionError == MT_STORAGE_OK)
         {
-            const auto attributes = GetFileAttributesW(target.c_str());
-            const auto targetExists = attributes != INVALID_FILE_ATTRIBUTES;
-            if (!targetExists)
-            {
-                const auto attributesError = GetLastError();
-                if (attributesError != ERROR_FILE_NOT_FOUND
-                    && attributesError != ERROR_PATH_NOT_FOUND)
-                {
-                    transactionError = MT_STORAGE_REPLACE_FAILED;
-                    transactionWin32Error = attributesError;
-                    transactionMessage = "Unable to inspect the target path before replacement.";
-                }
-                else if (!MoveFileExW(
-                    temporaryPath.c_str(),
-                    target.c_str(),
-                    MOVEFILE_WRITE_THROUGH))
-                {
-                    transactionError = MT_STORAGE_REPLACE_FAILED;
-                    transactionWin32Error = GetLastError();
-                    transactionMessage = "Unable to atomically move the temporary file into place.";
-                }
-            }
-            else if (!ReplaceFileW(
-                target.c_str(),
-                temporaryPath.c_str(),
-                nullptr,
-                REPLACEFILE_WRITE_THROUGH,
-                nullptr,
-                nullptr))
-            {
-                transactionWin32Error = GetLastError();
-                transactionError = MT_STORAGE_REPLACE_FAILED;
-                transactionMessage = "Unable to atomically replace the target file.";
-            }
+            CommitTemporaryFile(
+                target,
+                temporaryPath,
+                transactionError,
+                transactionWin32Error,
+                transactionMessage);
         }
 
         if (transactionError != MT_STORAGE_OK)
         {
-            const auto cleanupSucceeded =
-                DeleteFileW(temporaryPath.c_str()) != FALSE;
-            if (!cleanupSucceeded && GetLastError() != ERROR_FILE_NOT_FOUND)
-            {
-                SetResult(
-                    outResult,
-                    transactionError,
-                    transactionWin32Error,
-                    "The transaction failed and temporary file cleanup also failed.");
-                return transactionError;
-            }
-
-            SetResult(
+            return FailTransaction(
                 outResult,
+                temporaryPath,
                 transactionError,
                 transactionWin32Error,
                 transactionMessage);
-            return transactionError;
         }
 
         return MT_STORAGE_OK;

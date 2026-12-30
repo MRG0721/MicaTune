@@ -80,20 +80,20 @@ internal static class Program
         File.WriteAllText(jsonPath, legacyJson);
 
         var preferences = new PreferencesService(cfgPath).Load();
-        Check(preferences.RepeatMode == RepeatMode.All, nameof(preferences.RepeatMode), 70);
-        Check(!preferences.Shuffle, nameof(preferences.Shuffle), 71);
-        Check(Math.Abs(preferences.Volume - 0.8) < 0.000001, nameof(preferences.Volume), 72);
-        Check(!preferences.IsMuted, nameof(preferences.IsMuted), 73);
-        Check(Math.Abs(preferences.VolumeWheelStepPercent - 2) < 0.000001, nameof(preferences.VolumeWheelStepPercent), 74);
-        Check(preferences.ThemeMode == AppThemeMode.System, nameof(preferences.ThemeMode), 75);
-        Check(preferences.TransparencyEnabled, nameof(preferences.TransparencyEnabled), 76);
-        Check(preferences.AccentColorHex is null, nameof(preferences.AccentColorHex), 77);
-        Check(File.Exists(cfgPath), "default preferences cfg exists", 78);
-        Check(File.ReadAllText(jsonPath) == legacyJson, "legacy preferences json retained unchanged", 79);
+        Check(preferences.RepeatMode == RepeatMode.All, nameof(preferences.RepeatMode));
+        Check(!preferences.Shuffle, nameof(preferences.Shuffle));
+        Check(Math.Abs(preferences.Volume - 0.8) < 0.000001, nameof(preferences.Volume));
+        Check(!preferences.IsMuted, nameof(preferences.IsMuted));
+        Check(Math.Abs(preferences.VolumeWheelStepPercent - 2) < 0.000001, nameof(preferences.VolumeWheelStepPercent));
+        Check(preferences.ThemeMode == AppThemeMode.System, nameof(preferences.ThemeMode));
+        Check(preferences.TransparencyEnabled, nameof(preferences.TransparencyEnabled));
+        Check(preferences.AccentColorHex is null, nameof(preferences.AccentColorHex));
+        Check(File.Exists(cfgPath), "default preferences cfg exists");
+        Check(File.ReadAllText(jsonPath) == legacyJson, "legacy preferences json retained unchanged");
         var defaultCfg = File.ReadAllText(cfgPath);
-        Check(defaultCfg.Contains("version 1\n", StringComparison.Ordinal), "cfg version header", 80);
-        Check(defaultCfg.Contains("repeat_mode All\n", StringComparison.Ordinal), "cfg repeat mode", 81);
-        Check(defaultCfg.Contains("volume 0.8\n", StringComparison.Ordinal), "legacy json ignored", 82);
+        Check(defaultCfg.Contains("version 1\n", StringComparison.Ordinal), "cfg version header");
+        Check(defaultCfg.Contains("repeat_mode All\n", StringComparison.Ordinal), "cfg repeat mode");
+        Check(defaultCfg.Contains("volume 0.8\n", StringComparison.Ordinal), "legacy json ignored");
     }
 
     private static void TestPlaybackStateDefaultsAndLegacyJsonIgnored(string root)
@@ -112,10 +112,10 @@ internal static class Program
         File.WriteAllText(jsonPath, legacyJson);
 
         var state = new PlaybackStateService(cfgPath).Load();
-        Check(state.CurrentTrackId is null, "legacy playback track ignored", 102);
-        Check(Math.Abs(state.PositionSeconds) < 0.000001, "legacy playback position ignored", 103);
-        Check(File.Exists(cfgPath), "default playback cfg exists", 104);
-        Check(File.ReadAllText(jsonPath) == legacyJson, "legacy playback json retained unchanged", 105);
+        Check(state.CurrentTrackId is null, "legacy playback track ignored");
+        Check(Math.Abs(state.PositionSeconds) < 0.000001, "legacy playback position ignored");
+        Check(File.Exists(cfgPath), "default playback cfg exists");
+        Check(File.ReadAllText(jsonPath) == legacyJson, "legacy playback json retained unchanged");
 
         var savedState = new AppPlaybackState
         {
@@ -125,18 +125,16 @@ internal static class Program
         var document = PlaybackStateConfigMapper.ToDocument(savedState);
         Check(
             ConfigFileTransaction.TryWriteDocument(cfgPath, document, out _),
-            "playback cfg write",
-            114);
+            "playback cfg write");
         var reloaded = new PlaybackStateService(cfgPath).Load();
-        Check(reloaded.CurrentTrackId == ulong.MaxValue, "playback numeric track id round trip", 117);
-        Check(Math.Abs(reloaded.PositionSeconds - 42.75) < 0.000001, "playback position round trip", 118);
+        Check(reloaded.CurrentTrackId == ulong.MaxValue, "playback numeric track id round trip");
+        Check(Math.Abs(reloaded.PositionSeconds - 42.75) < 0.000001, "playback position round trip");
 
         var invalidDocument = new ConfigDocument(1);
         invalidDocument.Commands.Add(Command("current_track_id", ("0123456789abcdef", false)));
         Check(
             !PlaybackStateConfigMapper.TryMap(invalidDocument, out _, out _),
-            "legacy non-decimal playback track id rejected",
-            125);
+            "legacy non-decimal playback track id rejected");
     }
 
     private static void TestLibraryV2MappingAndRoundTrip(string root)
@@ -167,38 +165,35 @@ internal static class Program
 
         Check(
             LibraryConfigMapper.TryMap(sourceDocument, out var mapped, out var error),
-            $"valid library v2 maps: {error}",
-            151);
-        Check(mapped.Roots.Count == 1, "mapped root count", 152);
-        Check(mapped.Roots[0].Id == ulong.MaxValue, "mapped ulong root id", 153);
-        Check(mapped.Tracks.Count == 2, "mapped track count", 154);
-        Check(mapped.Tracks[0].Id == 10 && mapped.Tracks[0].Position == 0, "track positions sort independent of line order", 155);
-        Check(mapped.Tracks[1].Id == 9 && mapped.Tracks[1].Position == 1, "second track position", 156);
+            $"valid library v2 maps: {error}");
+        Check(mapped.Roots.Count == 1, "mapped root count");
+        Check(mapped.Roots[0].Id == ulong.MaxValue, "mapped ulong root id");
+        Check(mapped.Tracks.Count == 2, "mapped track count");
+        Check(
+            mapped.Tracks[0].Id == 10 && mapped.Tracks[0].Position == 0,
+            "track positions sort independent of line order");
+        Check(mapped.Tracks[1].Id == 9 && mapped.Tracks[1].Position == 1, "second track position");
 
         Check(
             LibraryConfigMapper.TryToDocument(
                 mapped,
                 out var normalizedDocument,
                 out var documentError),
-            $"library state converts to v2 document: {documentError}",
-            163);
+            $"library state converts to v2 document: {documentError}");
         Check(
             ConfigFileTransaction.TryWriteDocument(cfgPath, normalizedDocument, out _),
-            "library v2 cfg write",
-            169);
+            "library v2 cfg write");
         var cfgText = File.ReadAllText(cfgPath);
-        Check(cfgText.StartsWith("version 2\n", StringComparison.Ordinal), "library cfg version 2", 171);
+        Check(cfgText.StartsWith("version 2\n", StringComparison.Ordinal), "library cfg version 2");
         Check(
             cfgText.Contains(
                 $"root {ulong.MaxValue} \"C:\\Music\\Root A\"\n",
                 StringComparison.Ordinal),
-            "ulong root canonical output",
-            176);
+            "ulong root canonical output");
         Check(
             cfgText.IndexOf("track 10 ", StringComparison.Ordinal)
                 < cfgText.IndexOf("track 9 ", StringComparison.Ordinal),
-            "track canonical output sorted by position",
-            180);
+            "track canonical output sorted by position");
 
         Check(
             ConfigFileTransaction.TryReadDocument(
@@ -206,14 +201,12 @@ internal static class Program
                 out var reloadedDocument,
                 out _,
                 out var readError),
-            $"library v2 cfg read: {readError}",
-            187);
+            $"library v2 cfg read: {readError}");
         Check(
             LibraryConfigMapper.TryMap(reloadedDocument, out var reloaded, out var mapError),
-            $"library v2 reload map: {mapError}",
-            191);
-        Check(reloaded.Tracks[0].Position == 0 && reloaded.Tracks[1].Position == 1, "library positions round trip", 193);
-        Check(reloaded.Tracks[0].RootId == ulong.MaxValue, "library ulong root reference round trip", 194);
+            $"library v2 reload map: {mapError}");
+        Check(reloaded.Tracks[0].Position == 0 && reloaded.Tracks[1].Position == 1, "library positions round trip");
+        Check(reloaded.Tracks[0].RootId == ulong.MaxValue, "library ulong root reference round trip");
     }
 
     private static void TestLibraryIdReusePositionsAndCoverCleanup(string root)
@@ -233,56 +226,55 @@ internal static class Program
         var songD = CreateAudioFixture(musicDirectory, "D.wav");
 
         var added = service.AddFiles(new[] { songB, songA, songC });
-        Check(added.Count == 3, "three tracks added", 216);
+        Check(added.Count == 3, "three tracks added");
         Check(
             added.Select(track => track.FileName)
                 .SequenceEqual(new[] { "A.wav", "B.wav", "C.wav" }),
-            "added track order is deterministic",
-            220);
-        Check(added.Single(track => track.FileName == "A.wav").Id == "0", "first track id 0", 217);
-        Check(added.Single(track => track.FileName == "B.wav").Id == "1", "second track id 1", 218);
-        Check(added.Single(track => track.FileName == "C.wav").Id == "2", "third track id 2", 219);
+            "added track order is deterministic");
+        Check(added.Single(track => track.FileName == "A.wav").Id == "0", "first track id 0");
+        Check(added.Single(track => track.FileName == "B.wav").Id == "1", "second track id 1");
+        Check(added.Single(track => track.FileName == "C.wav").Id == "2", "third track id 2");
 
         File.WriteAllBytes(Path.Combine(coversDirectory, "0"), [0x01]);
         File.WriteAllBytes(Path.Combine(coversDirectory, "1"), [0x01]);
         File.WriteAllBytes(Path.Combine(coversDirectory, "2"), [0x01]);
 
-        Check(service.RemoveTrack("1"), "remove middle track", 224);
-        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "removed track cover deleted", 225);
+        Check(service.RemoveTrack("1"), "remove middle track");
+        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "removed track cover deleted");
         var afterRemoval = new LibraryService(cfgPath, coverCache).Restore();
-        Check(afterRemoval.Count == 2, "two tracks remain after removal", 227);
-        Check(afterRemoval[0].Id == "0" && afterRemoval[1].Id == "2", "remaining track order", 228);
+        Check(afterRemoval.Count == 2, "two tracks remain after removal");
+        Check(afterRemoval[0].Id == "0" && afterRemoval[1].Id == "2", "remaining track order");
         var afterRemovalCfg = File.ReadAllText(cfgPath);
-        Check(afterRemovalCfg.Contains("track 0 0 0 ", StringComparison.Ordinal), "position 0 after removal", 230);
-        Check(afterRemovalCfg.Contains("track 2 0 1 ", StringComparison.Ordinal), "position 1 after removal", 231);
+        Check(afterRemovalCfg.Contains("track 0 0 0 ", StringComparison.Ordinal), "position 0 after removal");
+        Check(afterRemovalCfg.Contains("track 2 0 1 ", StringComparison.Ordinal), "position 1 after removal");
 
         var restartedService = new LibraryService(cfgPath, coverCache);
         var readded = restartedService.AddFiles(new[] { songD });
-        Check(readded.Count == 1 && readded[0].Id == "1", "smallest free track id reused", 234);
-        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "reused id has no stale cover", 235);
+        Check(readded.Count == 1 && readded[0].Id == "1", "smallest free track id reused");
+        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "reused id has no stale cover");
         var afterReuse = new LibraryService(cfgPath, coverCache).Restore();
-        Check(afterReuse.Count == 3, "track count after reuse", 237);
-        Check(afterReuse[2].FileName == "D.wav" && afterReuse[2].Id == "1", "reused track is appended", 238);
+        Check(afterReuse.Count == 3, "track count after reuse");
+        Check(afterReuse[2].FileName == "D.wav" && afterReuse[2].Id == "1", "reused track is appended");
 
         File.WriteAllBytes(Path.Combine(coversDirectory, "0"), [0x01]);
         File.WriteAllBytes(Path.Combine(coversDirectory, "1"), [0x01]);
         File.WriteAllBytes(Path.Combine(coversDirectory, "2"), [0x01]);
         restartedService.ClearTracks();
-        Check(!File.Exists(Path.Combine(coversDirectory, "0")), "clear deletes cover 0", 243);
-        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "clear deletes cover 1", 244);
-        Check(!File.Exists(Path.Combine(coversDirectory, "2")), "clear deletes cover 2", 245);
+        Check(!File.Exists(Path.Combine(coversDirectory, "0")), "clear deletes cover 0");
+        Check(!File.Exists(Path.Combine(coversDirectory, "1")), "clear deletes cover 1");
+        Check(!File.Exists(Path.Combine(coversDirectory, "2")), "clear deletes cover 2");
 
         var songE = CreateAudioFixture(musicDirectory, "E.wav");
         var afterClear = restartedService.AddFiles(new[] { songE });
-        Check(afterClear.Count == 1 && afterClear[0].Id == "0", "track id resets after clear", 248);
+        Check(afterClear.Count == 1 && afterClear[0].Id == "0", "track id resets after clear");
         var afterClearCfg = File.ReadAllText(cfgPath);
-        Check(afterClearCfg.Contains("root 0 ", StringComparison.Ordinal), "root id resets after clear", 250);
+        Check(afterClearCfg.Contains("root 0 ", StringComparison.Ordinal), "root id resets after clear");
 
         File.WriteAllBytes(Path.Combine(coversDirectory, "0"), [0x01]);
         File.Delete(songE);
         var afterMissingFile = new LibraryService(cfgPath, coverCache).Restore();
-        Check(afterMissingFile.Count == 0, "missing source removes track", 255);
-        Check(!File.Exists(Path.Combine(coversDirectory, "0")), "missing source removes cover cache", 256);
+        Check(afterMissingFile.Count == 0, "missing source removes track");
+        Check(!File.Exists(Path.Combine(coversDirectory, "0")), "missing source removes cover cache");
     }
 
     private static void TestCorruptAndUnsupportedCfgAreNotOverwritten(string root)
@@ -298,11 +290,11 @@ internal static class Program
             out _,
             out _,
             out var error);
-        Check(!readResult, "corrupt cfg rejected", 272);
-        Check(!string.IsNullOrWhiteSpace(error), "corrupt cfg diagnostic", 273);
+        Check(!readResult, "corrupt cfg rejected");
+        Check(!string.IsNullOrWhiteSpace(error), "corrupt cfg diagnostic");
         var defaults = new PreferencesService(preferencesPath).Load();
-        Check(defaults.RepeatMode == RepeatMode.All, "corrupt cfg falls back to defaults", 275);
-        Check(File.ReadAllText(preferencesPath) == corrupt, "corrupt cfg not overwritten", 276);
+        Check(defaults.RepeatMode == RepeatMode.All, "corrupt cfg falls back to defaults");
+        Check(File.ReadAllText(preferencesPath) == corrupt, "corrupt cfg not overwritten");
 
         var libraryPath = Path.Combine(directory, "library.cfg");
         const string versionOneLibrary =
@@ -313,8 +305,8 @@ internal static class Program
             """;
         File.WriteAllText(libraryPath, versionOneLibrary);
         var restored = new LibraryService(libraryPath).Restore();
-        Check(restored.Count == 0, "library v1 is unsupported", 289);
-        Check(File.ReadAllText(libraryPath) == versionOneLibrary, "library v1 retained unchanged", 290);
+        Check(restored.Count == 0, "library v1 is unsupported");
+        Check(File.ReadAllText(libraryPath) == versionOneLibrary, "library v1 retained unchanged");
 
         var legacyDirectory = Path.Combine(directory, "legacy-library");
         Directory.CreateDirectory(legacyDirectory);
@@ -323,12 +315,11 @@ internal static class Program
         const string legacyLibrary = """{"roots":[],"tracks":[]}""";
         File.WriteAllText(legacyLibraryPath, legacyLibrary);
         var ignoredRestore = new LibraryService(currentLibraryPath).Restore();
-        Check(ignoredRestore.Count == 0, "legacy library json ignored", 300);
-        Check(File.ReadAllText(legacyLibraryPath) == legacyLibrary, "legacy library json retained unchanged", 301);
+        Check(ignoredRestore.Count == 0, "legacy library json ignored");
+        Check(File.ReadAllText(legacyLibraryPath) == legacyLibrary, "legacy library json retained unchanged");
         Check(
             File.ReadAllText(currentLibraryPath).StartsWith("version 2\n", StringComparison.Ordinal),
-            "default library v2 created without legacy migration",
-            304);
+            "default library v2 created without legacy migration");
     }
 
     private static void TestMapperValidation()
@@ -336,67 +327,113 @@ internal static class Program
         var invalidVersion = new ConfigDocument(1);
         Check(
             !LibraryConfigMapper.TryMap(invalidVersion, out _, out _),
-            "library v1 document rejected by mapper",
-            298);
+            "library v1 document rejected by mapper");
 
         var duplicateRoot = new ConfigDocument(2);
         duplicateRoot.Commands.Add(Command("root", ("0", false), ("A", true)));
         duplicateRoot.Commands.Add(Command("root", ("0", false), ("B", true)));
         Check(
             !LibraryConfigMapper.TryMap(duplicateRoot, out _, out _),
-            "duplicate root id rejected",
-            307);
+            "duplicate root id rejected");
 
         var duplicateTrack = new ConfigDocument(2);
         duplicateTrack.Commands.Add(Command("root", ("0", false), ("A", true)));
-        duplicateTrack.Commands.Add(Command("track", ("0", false), ("0", false), ("0", false), ("A.wav", true), ("A", true)));
-        duplicateTrack.Commands.Add(Command("track", ("0", false), ("0", false), ("1", false), ("B.wav", true), ("B", true)));
+        duplicateTrack.Commands.Add(Command(
+            "track",
+            ("0", false),
+            ("0", false),
+            ("0", false),
+            ("A.wav", true),
+            ("A", true)));
+        duplicateTrack.Commands.Add(Command(
+            "track",
+            ("0", false),
+            ("0", false),
+            ("1", false),
+            ("B.wav", true),
+            ("B", true)));
         Check(
             !LibraryConfigMapper.TryMap(duplicateTrack, out _, out _),
-            "duplicate track id rejected",
-            317);
+            "duplicate track id rejected");
 
         var missingRoot = new ConfigDocument(2);
-        missingRoot.Commands.Add(Command("track", ("0", false), ("4", false), ("0", false), ("A.wav", true), ("A", true)));
+        missingRoot.Commands.Add(Command(
+            "track",
+            ("0", false),
+            ("4", false),
+            ("0", false),
+            ("A.wav", true),
+            ("A", true)));
         Check(
             !LibraryConfigMapper.TryMap(missingRoot, out _, out _),
-            "track missing root rejected",
-            324);
+            "track missing root rejected");
 
         var invalidPositions = new ConfigDocument(2);
         invalidPositions.Commands.Add(Command("root", ("0", false), ("A", true)));
-        invalidPositions.Commands.Add(Command("track", ("0", false), ("0", false), ("0", false), ("A.wav", true), ("A", true)));
-        invalidPositions.Commands.Add(Command("track", ("1", false), ("0", false), ("2", false), ("B.wav", true), ("B", true)));
+        invalidPositions.Commands.Add(Command(
+            "track",
+            ("0", false),
+            ("0", false),
+            ("0", false),
+            ("A.wav", true),
+            ("A", true)));
+        invalidPositions.Commands.Add(Command(
+            "track",
+            ("1", false),
+            ("0", false),
+            ("2", false),
+            ("B.wav", true),
+            ("B", true)));
         Check(
             !LibraryConfigMapper.TryMap(invalidPositions, out _, out _),
-            "non-contiguous positions rejected",
-            333);
+            "non-contiguous positions rejected");
 
         var duplicatePositions = new ConfigDocument(2);
         duplicatePositions.Commands.Add(Command("root", ("0", false), ("A", true)));
-        duplicatePositions.Commands.Add(Command("track", ("0", false), ("0", false), ("0", false), ("A.wav", true), ("A", true)));
-        duplicatePositions.Commands.Add(Command("track", ("1", false), ("0", false), ("0", false), ("B.wav", true), ("B", true)));
+        duplicatePositions.Commands.Add(Command(
+            "track",
+            ("0", false),
+            ("0", false),
+            ("0", false),
+            ("A.wav", true),
+            ("A", true)));
+        duplicatePositions.Commands.Add(Command(
+            "track",
+            ("1", false),
+            ("0", false),
+            ("0", false),
+            ("B.wav", true),
+            ("B", true)));
         Check(
             !LibraryConfigMapper.TryMap(duplicatePositions, out _, out _),
-            "duplicate positions rejected",
-            343);
+            "duplicate positions rejected");
 
         var overflowId = new ConfigDocument(2);
         overflowId.Commands.Add(Command("root", ("18446744073709551616", false), ("A", true)));
         Check(
             !LibraryConfigMapper.TryMap(overflowId, out _, out _),
-            "ulong overflow rejected",
-            340);
+            "ulong overflow rejected");
 
         var outOfOrder = new ConfigDocument(2);
         outOfOrder.Commands.Add(Command("root", ("3", false), ("A", true)));
-        outOfOrder.Commands.Add(Command("track", ("7", false), ("3", false), ("1", false), ("B.wav", true), ("B", true)));
-        outOfOrder.Commands.Add(Command("track", ("8", false), ("3", false), ("0", false), ("B.wav", true), ("B", true)));
+        outOfOrder.Commands.Add(Command(
+            "track",
+            ("7", false),
+            ("3", false),
+            ("1", false),
+            ("B.wav", true),
+            ("B", true)));
+        outOfOrder.Commands.Add(Command(
+            "track",
+            ("8", false),
+            ("3", false),
+            ("0", false),
+            ("B.wav", true),
+            ("B", true)));
         Check(
             LibraryConfigMapper.TryMap(outOfOrder, out var mapped, out _),
-            "out-of-order positions accepted",
-            348);
-        Check(mapped.Tracks[0].Id == 8 && mapped.Tracks[1].Id == 7, "positions normalize list order", 350);
+            "out-of-order positions accepted");
+        Check(mapped.Tracks[0].Id == 8 && mapped.Tracks[1].Id == 7, "positions normalize list order");
 
         var invalidState = new LibraryState
         {
@@ -426,8 +463,7 @@ internal static class Program
         };
         Check(
             !LibraryConfigMapper.TryToDocument(invalidState, out _, out _),
-            "invalid library state rejected before write",
-            376);
+            "invalid library state rejected before write");
     }
 
     private static void TestFolderInputOrderMatchesPositions(string root)
@@ -447,20 +483,17 @@ internal static class Program
         Check(
             added.Select(track => track.FileName)
                 .SequenceEqual(new[] { "A.wav", "B.wav", "C.wav" }),
-            "folder-added tracks use persisted order",
-            398);
+            "folder-added tracks use persisted order");
 
         var restored = new LibraryService(cfgPath).Restore();
         Check(
             restored.Select(track => track.FileName)
                 .SequenceEqual(new[] { "A.wav", "B.wav", "C.wav" }),
-            "folder-added track order survives restart",
-            404);
+            "folder-added track order survives restart");
         Check(
             restored.Select(track => track.Id)
                 .SequenceEqual(new[] { "0", "1", "2" }),
-            "folder-added ids follow persisted positions",
-            409);
+            "folder-added ids follow persisted positions");
     }
 
     private static void TestUnsupportedAudioExtensionsAreExcluded(string root)
@@ -468,8 +501,7 @@ internal static class Program
         Check(
             LibraryService.SupportedExtensions.SequenceEqual(
                 new[] { ".mp3", ".flac", ".wav", ".m4a", ".aac" }),
-            "supported extension whitelist matches Windows documented formats",
-            462);
+            "supported extension whitelist matches Windows documented formats");
 
         var directory = Path.Combine(root, "library-format-gate");
         var scanDirectory = Path.Combine(directory, "scan");
@@ -488,8 +520,7 @@ internal static class Program
         Check(
             scanned.Select(path => Path.GetFileName(path))
                 .SequenceEqual(new[] { "A.aac", "A.flac", "A.m4a", "A.mp3", "A.wav" }),
-            "folder scan excludes Ogg and Opus",
-            477);
+            "folder scan excludes Ogg and Opus");
 
         var cfgPath = Path.Combine(directory, "library.cfg");
         var service = new LibraryService(cfgPath);
@@ -508,13 +539,11 @@ internal static class Program
         Check(
             added.Select(track => track.FileName)
                 .SequenceEqual(new[] { "A.aac", "A.flac", "A.m4a", "A.mp3", "A.wav" }),
-            "file import excludes Ogg and Opus",
-            499);
-        Check(service.AddFiles(new[] { blockedOgg, blockedOpus }).Count == 0, "blocked formats are not added", 503);
+            "file import excludes Ogg and Opus");
+        Check(service.AddFiles(new[] { blockedOgg, blockedOpus }).Count == 0, "blocked formats are not added");
         Check(
             File.Exists(blockedOgg) && File.Exists(blockedOggUpper) && File.Exists(blockedOpus),
-            "blocked source files remain untouched",
-            506);
+            "blocked source files remain untouched");
 
         var existingDirectory = Path.Combine(directory, "existing");
         var existingMusic = Path.Combine(existingDirectory, "music");
@@ -551,8 +580,7 @@ internal static class Program
         var existingCfgPath = Path.Combine(existingDirectory, "library.cfg");
         Check(
             ConfigFileTransaction.TryWriteDocument(existingCfgPath, existingDocument, out _),
-            "legacy library fixture writes",
-            542);
+            "legacy library fixture writes");
 
         var coverCache = new CoverCacheService(existingCovers);
         File.WriteAllBytes(Path.Combine(existingCovers, "1"), [0x01]);
@@ -564,25 +592,21 @@ internal static class Program
             restored.Count == 1
                 && restored[0].Id == "3"
                 && restored[0].FileName == "keep.wav",
-            "restore removes blocked formats and normalizes order",
-            562);
+            "restore removes blocked formats and normalizes order");
         Check(
             !File.Exists(Path.Combine(existingCovers, "1"))
                 && !File.Exists(Path.Combine(existingCovers, "2"))
                 && File.Exists(Path.Combine(existingCovers, "3")),
-            "restore removes cover cache for blocked formats",
-            568);
+            "restore removes cover cache for blocked formats");
         Check(
             File.Exists(keep) && File.Exists(legacyOgg) && File.Exists(legacyOpus),
-            "restore does not delete source files",
-            572);
+            "restore does not delete source files");
         var existingCfg = File.ReadAllText(existingCfgPath);
         Check(
             existingCfg.Contains("track 3 0 0 ", StringComparison.Ordinal)
                 && !existingCfg.Contains("legacy.ogg", StringComparison.Ordinal)
                 && !existingCfg.Contains("legacy.opus", StringComparison.Ordinal),
-            "restore persists only supported format entries",
-            579);
+            "restore persists only supported format entries");
     }
 
     private static void TestCoverCacheDelete(string root)
@@ -595,16 +619,14 @@ internal static class Program
         var service = new CoverCacheService(directory);
         Check(
             service.TryGetExistingPath("18446744073709551615", out var resolved),
-            "cover cache path resolves",
-            364);
+            "cover cache path resolves");
         Check(
             string.Equals(resolved, coverPath, StringComparison.OrdinalIgnoreCase),
-            "cover cache resolves expected file",
-            368);
-        Check(service.Delete("18446744073709551615"), "cover cache delete succeeds", 370);
-        Check(!File.Exists(coverPath), "cover cache file removed", 371);
-        Check(!service.TryGetExistingPath("18446744073709551615", out _), "deleted cover cache is absent", 372);
-        Check(!service.Delete("../outside"), "cover cache traversal rejected", 373);
+            "cover cache resolves expected file");
+        Check(service.Delete("18446744073709551615"), "cover cache delete succeeds");
+        Check(!File.Exists(coverPath), "cover cache file removed");
+        Check(!service.TryGetExistingPath("18446744073709551615", out _), "deleted cover cache is absent");
+        Check(!service.Delete("../outside"), "cover cache traversal rejected");
     }
 
     private static void TestLibraryCollectionAndAppearanceState()
@@ -633,49 +655,50 @@ internal static class Program
             "AAC");
 
         collection.ReplaceAll(new[] { first, second });
-        Check(collection.TrackCount == 2, "library collection replaces all tracks", 640);
-        Check(collection.VisibleTrackCount == 2, "library collection initially shows all tracks", 641);
-        Check(collection.Contains(first) && collection.IndexOf(second) == 1, "library collection lookup and order", 642);
-        Check(collection.FindById("2") == second && collection.FindById("missing") is null, "library collection find by id", 643);
-        Check(changeCount == 1, "library collection replace raises one change", 644);
+        Check(collection.TrackCount == 2, "library collection replaces all tracks");
+        Check(collection.VisibleTrackCount == 2, "library collection initially shows all tracks");
+        Check(collection.Contains(first) && collection.IndexOf(second) == 1, "library collection lookup and order");
+        Check(
+            collection.FindById("2") == second
+                && collection.FindById("missing") is null,
+            "library collection find by id");
+        Check(changeCount == 1, "library collection replace raises one change");
 
         collection.ApplySearch("FLAC");
         Check(
             collection.SearchQuery == "FLAC"
                 && collection.VisibleTrackCount == 1
                 && collection.FilteredTracks[0] == first,
-            "library collection filter matches extension",
-            650);
+            "library collection filter matches extension");
         collection.ApplySearch(@"artist\album");
         Check(
             collection.VisibleTrackCount == 1
                 && collection.FilteredTracks[0] == first,
-            "library collection filter matches relative path",
-            657);
+            "library collection filter matches relative path");
         collection.ApplySearch("Beta");
         Check(
             collection.VisibleTrackCount == 1
                 && collection.FilteredTracks[0] == second,
-            "library collection filter matches file name",
-            664);
+            "library collection filter matches file name");
         collection.ApplySearch("   ");
         Check(
             collection.SearchQuery.Length == 0
                 && collection.VisibleTrackCount == 2,
-            "library collection clears trimmed search",
-            671);
+            "library collection clears trimmed search");
 
-        Check(collection.Add(new[] { third }), "library collection adds tracks", 674);
-        Check(collection.TrackCount == 3 && collection.FindById("1") == third, "library collection keeps appended track", 675);
-        Check(collection.Remove(second), "library collection removes track", 676);
-        Check(collection.TrackCount == 2 && !collection.Contains(second), "library collection removal updates source", 677);
+        Check(collection.Add(new[] { third }), "library collection adds tracks");
+        Check(
+            collection.TrackCount == 3
+                && collection.FindById("1") == third,
+            "library collection keeps appended track");
+        Check(collection.Remove(second), "library collection removes track");
+        Check(collection.TrackCount == 2 && !collection.Contains(second), "library collection removal updates source");
         collection.Clear();
         Check(
             collection.TrackCount == 0
                 && collection.VisibleTrackCount == 0
                 && !collection.HasTracks,
-            "library collection clear resets counts",
-            683);
+            "library collection clear resets counts");
 
         var appearance = new AppearanceState();
         var preferences = new AppPreferences
@@ -685,21 +708,21 @@ internal static class Program
             AccentColorHex = "#0078d4"
         };
         appearance.Load(preferences);
-        Check(appearance.ThemeMode == AppThemeMode.Dark, "appearance state loads theme", 694);
-        Check(!appearance.TransparencyEnabled, "appearance state loads transparency", 695);
-        Check(appearance.AccentColorHex == "#0078D4", "appearance state normalizes accent", 696);
-        Check(appearance.ThemeModeLabel == "深色", "appearance state formats theme label", 697);
-        Check(!appearance.SetThemeMode(AppThemeMode.Dark), "appearance state ignores same theme", 698);
-        Check(appearance.SetThemeMode(AppThemeMode.Light), "appearance state changes theme", 699);
-        Check(appearance.SetTransparencyEnabled(true), "appearance state changes transparency", 700);
-        Check(appearance.SetAccentColor("#abcdef"), "appearance state changes accent", 701);
-        Check(!appearance.SetAccentColor("#ABCDEF"), "appearance state ignores same normalized accent", 702);
+        Check(appearance.ThemeMode == AppThemeMode.Dark, "appearance state loads theme");
+        Check(!appearance.TransparencyEnabled, "appearance state loads transparency");
+        Check(appearance.AccentColorHex == "#0078D4", "appearance state normalizes accent");
+        Check(appearance.ThemeModeLabel == "深色", "appearance state formats theme label");
+        Check(!appearance.SetThemeMode(AppThemeMode.Dark), "appearance state ignores same theme");
+        Check(appearance.SetThemeMode(AppThemeMode.Light), "appearance state changes theme");
+        Check(appearance.SetTransparencyEnabled(true), "appearance state changes transparency");
+        Check(appearance.SetAccentColor("#abcdef"), "appearance state changes accent");
+        Check(!appearance.SetAccentColor("#ABCDEF"), "appearance state ignores same normalized accent");
 
         var savedPreferences = new AppPreferences();
         appearance.ApplyTo(savedPreferences);
-        Check(savedPreferences.ThemeMode == AppThemeMode.Light, "appearance state applies theme", 706);
-        Check(savedPreferences.TransparencyEnabled, "appearance state applies transparency", 707);
-        Check(savedPreferences.AccentColorHex == "#ABCDEF", "appearance state applies accent", 708);
+        Check(savedPreferences.ThemeMode == AppThemeMode.Light, "appearance state applies theme");
+        Check(savedPreferences.TransparencyEnabled, "appearance state applies transparency");
+        Check(savedPreferences.AccentColorHex == "#ABCDEF", "appearance state applies accent");
     }
 
     private static TrackItem CreateTrackItem(

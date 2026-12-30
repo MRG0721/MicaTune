@@ -46,6 +46,13 @@ public sealed partial class MainWindow : Window
         FromRight
     }
 
+    private readonly record struct AppliedAccentColors(
+        Color Accent,
+        Color FillColor,
+        Color PrimaryText,
+        Color SecondaryText,
+        Color TertiaryText);
+
     public MainWindow()
     {
         ViewModel = new PlayerViewModel();
@@ -57,64 +64,17 @@ public sealed partial class MainWindow : Window
         AppearancePage = new AppearancePage();
         AboutPage = new AboutPage();
         LicensesPage = new LicensesPage();
-        PageHost.ContentTransitions = new TransitionCollection();
-        PageHost.Content = LibraryPage;
-        LibraryPage.SetItemsSource(ViewModel.FilteredTracks);
-        LibraryPage.SearchTextChanged += LibraryPage_SearchTextChanged;
-        LibraryPage.PlayAllRequested += LibraryPage_PlayAllRequested;
-        LibraryPage.TrackSelected += LibraryPage_TrackSelected;
-        LibraryPage.RemoveTrackRequested += LibraryPage_RemoveTrackRequested;
-        LibraryPage.ClearLibraryRequested += LibraryPage_ClearLibraryRequested;
-        LibraryPage.OpenFilesRequested += LibraryPage_OpenFilesRequested;
-        LibraryPage.OpenFolderRequested += LibraryPage_OpenFolderRequested;
-        AboutPage.BackRequested += AboutPage_BackRequested;
-        AboutPage.OpenSourceLicensesRequested +=
-            AboutPage_OpenSourceLicensesRequested;
-        AboutPage.ErrorOccurred += AboutPage_ErrorOccurred;
-        LicensesPage.BackRequested += LicensesPage_BackRequested;
-        SettingsPage.AppearanceRequested += SettingsPage_AppearanceRequested;
-        SettingsPage.AboutRequested += SettingsPage_AboutRequested;
-        AppearancePage.BackRequested += AppearancePage_BackRequested;
-        AppearancePage.ThemeModeSelected += AppearancePage_ThemeModeSelected;
-        AppearancePage.TransparencyChanged += AppearancePage_TransparencyChanged;
-        AppearancePage.AccentColorSelected += AppearancePage_AccentColorSelected;
-        PlayerBar.PlayPauseRequested += PlayerBar_PlayPauseRequested;
-        PlayerBar.PreviousRequested += PlayerBar_PreviousRequested;
-        PlayerBar.NextRequested += PlayerBar_NextRequested;
-        PlayerBar.ShuffleRequested += PlayerBar_ShuffleRequested;
-        PlayerBar.RepeatRequested += PlayerBar_RepeatRequested;
-        PlayerBar.MuteRequested += PlayerBar_MuteRequested;
-        PlayerBar.SeekRequested += PlayerBar_SeekRequested;
-        PlayerBar.VolumeRequested += PlayerBar_VolumeRequested;
+        InitializePageHost();
+        SubscribePageEvents();
+        SubscribePlayerBarEvents();
 #if WATERMARK_ENABLED
         WatermarkOverlay.AttachTo(RootGrid);
 #endif
-
-        ViewModel.StateChanged += ViewModel_StateChanged;
-        ViewModel.LibraryChanged += ViewModel_LibraryChanged;
-        ViewModel.Notification += ViewModel_Notification;
-
-        SystemBackdrop = new MicaBackdrop
-        {
-            Kind = MicaKind.Base
-        };
-        ExtendsContentIntoTitleBar = true;
-        SetTitleBar(AppTitleBar);
-
-        AppWindow.Resize(new SizeInt32(1180, 780));
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-
+        SubscribeViewModelEvents();
+        InitializeWindowChrome();
         UpdateSystemAccentBrush();
         UpdateAppearancePage();
-
-        _uiSettings.AdvancedEffectsEnabledChanged +=
-            UiSettings_AdvancedEffectsEnabledChanged;
-        _uiSettings.ColorValuesChanged += UiSettings_ColorValuesChanged;
-
-        RootGrid.ActualThemeChanged += RootGrid_ActualThemeChanged;
-        RootGrid.Loaded += RootGrid_Loaded;
-        Closed += MainWindow_Closed;
-
+        SubscribeWindowEvents();
         ApplyTheme(ViewModel.ThemeMode);
         ApplyAccentColor();
         ApplyTransparency();
@@ -136,6 +96,78 @@ public sealed partial class MainWindow : Window
     private AboutPage AboutPage { get; }
 
     private LicensesPage LicensesPage { get; }
+
+    private void InitializePageHost()
+    {
+        PageHost.ContentTransitions = new TransitionCollection();
+        PageHost.Content = LibraryPage;
+        LibraryPage.SetItemsSource(ViewModel.FilteredTracks);
+    }
+
+    private void SubscribePageEvents()
+    {
+        LibraryPage.SearchTextChanged += LibraryPage_SearchTextChanged;
+        LibraryPage.PlayAllRequested += LibraryPage_PlayAllRequested;
+        LibraryPage.TrackSelected += LibraryPage_TrackSelected;
+        LibraryPage.RemoveTrackRequested += LibraryPage_RemoveTrackRequested;
+        LibraryPage.ClearLibraryRequested += LibraryPage_ClearLibraryRequested;
+        LibraryPage.OpenFilesRequested += LibraryPage_OpenFilesRequested;
+        LibraryPage.OpenFolderRequested += LibraryPage_OpenFolderRequested;
+        AboutPage.BackRequested += AboutPage_BackRequested;
+        AboutPage.OpenSourceLicensesRequested +=
+            AboutPage_OpenSourceLicensesRequested;
+        AboutPage.ErrorOccurred += AboutPage_ErrorOccurred;
+        LicensesPage.BackRequested += LicensesPage_BackRequested;
+        SettingsPage.AppearanceRequested += SettingsPage_AppearanceRequested;
+        SettingsPage.AboutRequested += SettingsPage_AboutRequested;
+        AppearancePage.BackRequested += AppearancePage_BackRequested;
+        AppearancePage.ThemeModeSelected += AppearancePage_ThemeModeSelected;
+        AppearancePage.TransparencyChanged += AppearancePage_TransparencyChanged;
+        AppearancePage.AccentColorSelected += AppearancePage_AccentColorSelected;
+    }
+
+    private void SubscribePlayerBarEvents()
+    {
+        PlayerBar.PlayPauseRequested += PlayerBar_PlayPauseRequested;
+        PlayerBar.PreviousRequested += PlayerBar_PreviousRequested;
+        PlayerBar.NextRequested += PlayerBar_NextRequested;
+        PlayerBar.ShuffleRequested += PlayerBar_ShuffleRequested;
+        PlayerBar.RepeatRequested += PlayerBar_RepeatRequested;
+        PlayerBar.MuteRequested += PlayerBar_MuteRequested;
+        PlayerBar.SeekRequested += PlayerBar_SeekRequested;
+        PlayerBar.VolumeRequested += PlayerBar_VolumeRequested;
+    }
+
+    private void SubscribeViewModelEvents()
+    {
+        ViewModel.StateChanged += ViewModel_StateChanged;
+        ViewModel.LibraryChanged += ViewModel_LibraryChanged;
+        ViewModel.Notification += ViewModel_Notification;
+    }
+
+    private void InitializeWindowChrome()
+    {
+        SystemBackdrop = new MicaBackdrop
+        {
+            Kind = MicaKind.Base
+        };
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        AppWindow.Resize(new SizeInt32(1180, 780));
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+    }
+
+    private void SubscribeWindowEvents()
+    {
+        _uiSettings.AdvancedEffectsEnabledChanged +=
+            UiSettings_AdvancedEffectsEnabledChanged;
+        _uiSettings.ColorValuesChanged += UiSettings_ColorValuesChanged;
+
+        RootGrid.ActualThemeChanged += RootGrid_ActualThemeChanged;
+        RootGrid.Loaded += RootGrid_Loaded;
+        Closed += MainWindow_Closed;
+    }
 
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
@@ -465,6 +497,12 @@ public sealed partial class MainWindow : Window
 
     private void ApplyAccentColor()
     {
+        var colors = ResolveAppliedAccentColors();
+        ApplyAccentBrushes(colors);
+    }
+
+    private AppliedAccentColors ResolveAppliedAccentColors()
+    {
         Color accent;
         Color light1;
         Color light2;
@@ -512,25 +550,35 @@ public sealed partial class MainWindow : Window
         var textSecondary = useDark ? light3 : dark3;
         var textTertiary = useDark ? light2 : dark1;
 
-        SetBrushColor("AccentFillColorSelectedTextBackgroundBrush", accent);
-        SetBrushColor("AccentFillColorDefaultBrush", fillColor);
-        SetBrushColor("AccentFillColorSecondaryBrush", fillColor);
-        SetBrushColor("AccentFillColorTertiaryBrush", fillColor);
-        SetBrushColor("AccentTextFillColorPrimaryBrush", textPrimary);
-        SetBrushColor("AccentTextFillColorSecondaryBrush", textSecondary);
-        SetBrushColor("AccentTextFillColorTertiaryBrush", textTertiary);
-        SetBrushColor("AccentAAFillColorDefaultBrush", fillColor);
-        SetBrushColor("SystemFillColorAttentionBrush", fillColor);
-        SetBrushColor("AccentButtonBackground", fillColor);
-        SetBrushColor("AccentButtonBackgroundPointerOver", fillColor);
-        SetBrushColor("AccentButtonBackgroundPressed", fillColor);
-        SetBrushColor("SystemControlBackgroundAccentBrush", accent);
-        SetBrushColor("SystemControlDisabledAccentBrush", accent);
-        SetBrushColor("SystemControlForegroundAccentBrush", accent);
-        SetBrushColor("SystemControlHighlightAccentBrush", accent);
-        SetBrushColor("SystemControlHighlightAltAccentBrush", accent);
-        SetBrushColor("SystemControlHyperlinkTextBrush", accent);
-        SetBrushColor("SystemControlRevealFocusVisualBrush", accent);
+        return new AppliedAccentColors(
+            accent,
+            fillColor,
+            textPrimary,
+            textSecondary,
+            textTertiary);
+    }
+
+    private static void ApplyAccentBrushes(AppliedAccentColors colors)
+    {
+        SetBrushColor("AccentFillColorSelectedTextBackgroundBrush", colors.Accent);
+        SetBrushColor("AccentFillColorDefaultBrush", colors.FillColor);
+        SetBrushColor("AccentFillColorSecondaryBrush", colors.FillColor);
+        SetBrushColor("AccentFillColorTertiaryBrush", colors.FillColor);
+        SetBrushColor("AccentTextFillColorPrimaryBrush", colors.PrimaryText);
+        SetBrushColor("AccentTextFillColorSecondaryBrush", colors.SecondaryText);
+        SetBrushColor("AccentTextFillColorTertiaryBrush", colors.TertiaryText);
+        SetBrushColor("AccentAAFillColorDefaultBrush", colors.FillColor);
+        SetBrushColor("SystemFillColorAttentionBrush", colors.FillColor);
+        SetBrushColor("AccentButtonBackground", colors.FillColor);
+        SetBrushColor("AccentButtonBackgroundPointerOver", colors.FillColor);
+        SetBrushColor("AccentButtonBackgroundPressed", colors.FillColor);
+        SetBrushColor("SystemControlBackgroundAccentBrush", colors.Accent);
+        SetBrushColor("SystemControlDisabledAccentBrush", colors.Accent);
+        SetBrushColor("SystemControlForegroundAccentBrush", colors.Accent);
+        SetBrushColor("SystemControlHighlightAccentBrush", colors.Accent);
+        SetBrushColor("SystemControlHighlightAltAccentBrush", colors.Accent);
+        SetBrushColor("SystemControlHyperlinkTextBrush", colors.Accent);
+        SetBrushColor("SystemControlRevealFocusVisualBrush", colors.Accent);
     }
 
     private static void SetBrushColor(string resourceKey, Color color)

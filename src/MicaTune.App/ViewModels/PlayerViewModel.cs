@@ -158,30 +158,7 @@ public sealed class PlayerViewModel : IDisposable
     public async Task<int> AddFilesAsync(IEnumerable<string> filePaths)
     {
         var addedData = _libraryService.AddFiles(filePaths);
-        var addedItems = addedData
-            .Select(data => new TrackItem(data))
-            .ToArray();
-        if (!_library.Add(addedItems))
-        {
-            return 0;
-        }
-
-        SyncPlaybackQueue();
-        _coverScheduler.QueueLoads(addedItems);
-        if (_currentTrack is null)
-        {
-            await SelectTrackAsync(
-                _library.Tracks[0],
-                autoplay: false,
-                TimeSpan.Zero);
-        }
-        else
-        {
-            StateChanged?.Invoke();
-        }
-
-        SavePlaybackState();
-        return addedItems.Length;
+        return await AddTrackDataAsync(addedData);
     }
 
     public async Task<int> AddScannedFolderAsync(
@@ -189,30 +166,7 @@ public sealed class PlayerViewModel : IDisposable
         IReadOnlyList<string> files)
     {
         var addedData = _libraryService.AddScannedFolder(folderPath, files);
-        var addedItems = addedData
-            .Select(data => new TrackItem(data))
-            .ToArray();
-        if (!_library.Add(addedItems))
-        {
-            return 0;
-        }
-
-        SyncPlaybackQueue();
-        _coverScheduler.QueueLoads(addedItems);
-        if (_currentTrack is null)
-        {
-            await SelectTrackAsync(
-                _library.Tracks[0],
-                autoplay: false,
-                TimeSpan.Zero);
-        }
-        else
-        {
-            StateChanged?.Invoke();
-        }
-
-        SavePlaybackState();
-        return addedItems.Length;
+        return await AddTrackDataAsync(addedData);
     }
 
     public async Task<bool> RemoveTrackAsync(string trackId)
@@ -410,6 +364,35 @@ public sealed class PlayerViewModel : IDisposable
         _playback.PlaybackFailed -= OnPlaybackPlaybackFailed;
         _coverScheduler.Dispose();
         _playback.Dispose();
+    }
+
+    private async Task<int> AddTrackDataAsync(
+        IReadOnlyList<TrackData> addedData)
+    {
+        var addedItems = addedData
+            .Select(data => new TrackItem(data))
+            .ToArray();
+        if (!_library.Add(addedItems))
+        {
+            return 0;
+        }
+
+        SyncPlaybackQueue();
+        _coverScheduler.QueueLoads(addedItems);
+        if (_currentTrack is null)
+        {
+            await SelectTrackAsync(
+                _library.Tracks[0],
+                autoplay: false,
+                TimeSpan.Zero);
+        }
+        else
+        {
+            StateChanged?.Invoke();
+        }
+
+        SavePlaybackState();
+        return addedItems.Length;
     }
 
     private void SyncPlaybackQueue()

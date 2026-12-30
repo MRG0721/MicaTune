@@ -626,40 +626,49 @@ public sealed class PlaybackEngine : IDisposable
             return null;
         }
 
+        if (_shuffle && direction > 0)
+        {
+            return GetShuffleTrackId(fromEnded);
+        }
+
+        return GetLinearTrackId(direction);
+    }
+
+    private string? GetShuffleTrackId(bool fromEnded)
+    {
+        if (_tracks.Count == 1)
+        {
+            return fromEnded && _repeatMode == RepeatMode.Off
+                ? null
+                : _tracks[0].Id;
+        }
+
+        var candidates = _tracks
+            .Where(track => !ReferenceEquals(track, _currentTrack)
+                && !_shuffleHistory.Contains(track.Id))
+            .ToArray();
+
+        if (candidates.Length == 0)
+        {
+            if (_repeatMode == RepeatMode.Off)
+            {
+                return null;
+            }
+
+            _shuffleHistory.Clear();
+            candidates = _tracks
+                .Where(track => !ReferenceEquals(track, _currentTrack))
+                .ToArray();
+        }
+
+        return candidates[_random.Next(candidates.Length)].Id;
+    }
+
+    private string? GetLinearTrackId(int direction)
+    {
         var currentIndex = _currentTrack is null
             ? 0
             : Math.Max(0, _tracks.IndexOf(_currentTrack));
-
-        if (_shuffle && direction > 0)
-        {
-            if (_tracks.Count == 1)
-            {
-                return fromEnded && _repeatMode == RepeatMode.Off
-                    ? null
-                    : _tracks[0].Id;
-            }
-
-            var candidates = _tracks
-                .Where(track => !ReferenceEquals(track, _currentTrack)
-                    && !_shuffleHistory.Contains(track.Id))
-                .ToArray();
-
-            if (candidates.Length == 0)
-            {
-                if (_repeatMode == RepeatMode.Off)
-                {
-                    return null;
-                }
-
-                _shuffleHistory.Clear();
-                candidates = _tracks
-                    .Where(track => !ReferenceEquals(track, _currentTrack))
-                    .ToArray();
-            }
-
-            return candidates[_random.Next(candidates.Length)].Id;
-        }
-
         var targetIndex = currentIndex + direction;
         if (targetIndex < 0 || targetIndex >= _tracks.Count)
         {
