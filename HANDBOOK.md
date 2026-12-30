@@ -2231,6 +2231,15 @@ artifacts/
 
 `artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.5` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
+### 16.7 Inno Setup 安装器
+
+- 手工安装器工程位于 `artifacts/InstallerProject/MicaTune.iss`，当前使用 Inno Setup 7.1.1 编译。
+- 打包源目录固定为 `artifacts/InstallerProject/publish/MicaTune-<Version>-win-x64`；每次打包前必须重新执行当前版本的自包含发布并复制 `README.md`，避免安装器携带旧二进制。
+- 当前 Beta.5 输出为 `MicaTune-Setup-0.1.0-beta.5-win-x64.exe`（69,263,186 字节，产品版本 `0.1.0-beta.5`）；数值文件版本映射为 `0.1.0.5`。
+- 安装要求 Windows 10 2004（`10.0.19041`）或更高版本和 x64；默认安装到 Program Files，要求管理员权限，安装完成页提供启动 MicaTune 或打开 `ms-settings:defaultapps` 的选项。
+- 安装器注册 5 个 ProgID、扩展名 `OpenWithProgids`、`Capabilities` 和 `RegisteredApplications`；不写入扩展名默认值，不覆盖用户现有默认应用。卸载清理本应用注册项，但保留 `%LocalAppData%\MicaTune` 用户数据。
+- 编译前需确认 `PublishDir`、`MyAppVersion` 和 `VersionInfoVersion` 与当前源码版本一致；Inno Setup 的 Windows 目录常量为 `{win}`。
+
 ---
 
 ## 17. 开发与调试指南
@@ -2873,7 +2882,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 手动 Inno Setup 工程注册 5 个版本稳定 ProgID、扩展名 `OpenWithProgids` 和 `Capabilities`，并登记 `RegisteredApplications`；安装器不写入扩展名默认值，不强制覆盖用户现有选择。
 - 安装完成页提供打开 `ms-settings:defaultapps` 的选项，方便用户自行选择和更换默认应用。
 - Inno Setup 7.1.1 编译通过，生成 `MicaTune-Setup-0.1.0-beta.5-win-x64.exe`（69,263,186 字节，产品版本 `0.1.0-beta.5`）；安装器使用的 Beta.5 发布目录已刷新为 559 文件 / 255,235,359 字节，包含文件激活和单实例代码。
-- 真实文件关联、单实例转发、安装完成页设置入口以及安装/卸载回归仍需在隔离环境中手动验证。
+- 实际文件打开已通过安装后的应用验证；单实例转发、安装完成页默认应用设置入口以及完整安装/卸载回归仍需在隔离环境中手动验证。
 
 ---
 
@@ -2947,7 +2956,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 普通框架依赖构建需要本机 .NET 11 Runtime；自包含便携包已内置 .NET 11 Runtime 和 Windows App SDK Runtime。虽然不使用 WebView，Windows App SDK 仍会携带传递产物 WebView2Loader.dll。
-- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前最新已验证便携包为 beta.1，历史 alpha.12 验证见 18.28。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前最新已验证便携包为 Beta.4，Beta.5 当前提供 Inno Setup 安装器，历史 alpha.12 验证见 18.28。
 
 ---
 
@@ -3565,6 +3574,7 @@ C# 映射层负责语义层问题：
 结论：
 
 - `0.1.0-beta.1` 是 Beta 起始快照，功能集与 `0.1.0-alpha.15` 相同；Beta 阶段不再新增用户可见功能。
+- 安装与系统集成能力（文件关联 `Open With`、命令行 `%1` 文件打开、单实例激活、`Capabilities` 注册和 Windows 默认应用设置入口）作为分发所需的受控补充，不改变 CFG schema、默认值、播放规则或数据职责。
 - Beta 迭代只处理崩溃、数据损坏、持久化错误、播放/队列缺陷、交互异常、兼容性、稳定性和性能问题。
 - `0.1.0` Beta 阶段冻结 C++20 播放引擎、C++ AppCore 与 C++/WinRT UI 迁移；这些长期工作推迟到 `0.1.0` 正式稳定之后再评估排期。
 - 允许不改变外部行为的低风险代码优化和测试补充；不启动会引入第二套权威实现或改变数据契约的大型重构。
