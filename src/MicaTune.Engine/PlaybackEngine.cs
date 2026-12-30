@@ -13,8 +13,9 @@ public sealed class PlaybackEngine : IDisposable
     private TrackData? _currentTrack;
     private string? _pendingTrackId;
     private string? _sourceTrackId;
-    private int _loadVersion;
-    private int _sourceVersion;
+    private CancellationTokenSource? _pendingLoadCancellation;
+    private long _loadVersion;
+    private long _sourceVersion;
     private bool _hasPendingSeek;
     private TimeSpan _pendingSeek;
     private bool _pendingAutoplay;
@@ -169,9 +170,11 @@ public sealed class PlaybackEngine : IDisposable
         }
 
         var version = ++_loadVersion;
+        CancelPendingLoad();
         _backend.Pause();
         _currentTrack = queueTrack;
         _sourceTrackId = null;
+        _sourceVersion = version;
         _pendingTrackId = queueTrack.Id;
         _pendingAutoplay = autoplay;
         _pendingSeek = targetStart;
@@ -182,16 +185,27 @@ public sealed class PlaybackEngine : IDisposable
         _isBusy = true;
         StateChanged?.Invoke();
 
+        var loadCancellation = new CancellationTokenSource();
+        _pendingLoadCancellation = loadCancellation;
         try
         {
-            await _backend.SetSourceAsync(queueTrack.FilePath);
-            if (version != _loadVersion)
+            var applied = await _backend.SetSourceAsync(
+                queueTrack.FilePath,
+                version,
+                loadCancellation.Token);
+            if (!applied
+                || version != _loadVersion
+                || loadCancellation.IsCancellationRequested)
             {
                 return PlaybackSelectionResult.Superseded;
             }
 
-            _sourceVersion = version;
             return PlaybackSelectionResult.LoadStarted;
+        }
+        catch (OperationCanceledException)
+            when (loadCancellation.IsCancellationRequested || version != _loadVersion)
+        {
+            return PlaybackSelectionResult.Superseded;
         }
         catch (Exception exception)
         {
@@ -201,12 +215,22 @@ public sealed class PlaybackEngine : IDisposable
             }
 
             _isBusy = false;
+            _sourceVersion = 0;
             _pendingTrackId = null;
             _pendingAutoplay = false;
             _hasPendingSeek = false;
             OpenFailed?.Invoke(queueTrack, exception);
             StateChanged?.Invoke();
             return PlaybackSelectionResult.LoadFailed;
+        }
+        finally
+        {
+            if (ReferenceEquals(_pendingLoadCancellation, loadCancellation))
+            {
+                _pendingLoadCancellation = null;
+            }
+
+            loadCancellation.Dispose();
         }
     }
 
@@ -395,12 +419,14 @@ public sealed class PlaybackEngine : IDisposable
 
         _disposed = true;
         _loadVersion++;
+        CancelPendingLoad();
         _backend.Dispose();
     }
 
-    private void OnMediaOpened()
+    private void OnMediaOpened(long sourceVersion)
     {
         if (_disposed
+            || sourceVersion != _loadVersion
             || _sourceVersion != _loadVersion
             || _currentTrack is null
             || !string.Equals(
@@ -655,6 +681,7 @@ public sealed class PlaybackEngine : IDisposable
     private void StopAndClearSourceCore()
     {
         _loadVersion++;
+        CancelPendingLoad();
         _sourceVersion = 0;
         _pendingTrackId = null;
         _sourceTrackId = null;
@@ -667,5 +694,12 @@ public sealed class PlaybackEngine : IDisposable
         _isPlaying = false;
         _isBusy = false;
         _backend.UpdateTransportStatus(false);
+    }
+
+    private void CancelPendingLoad()
+    {
+        var cancellation = _pendingLoadCancellation;
+        _pendingLoadCancellation = null;
+        cancellation?.Cancel();
     }
 }

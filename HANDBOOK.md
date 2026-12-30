@@ -385,9 +385,9 @@ MicaTune/
 |---|---:|---|
 | `MicaTune.App.csproj` | 126 | 目标框架、版本、依赖、引擎/原生项目引用、原生 DLL 输出与发布复制、水印条件、许可资源规则 |
 | `MicaTune.Engine.csproj` | 24 | 纯 C# `net11.0` x64 播放引擎类库 |
-| `IPlaybackBackend.cs` | 45 | 平台无关播放后端抽象 |
+| `IPlaybackBackend.cs` | 48 | 平台无关播放后端抽象 |
 | `PlaybackBackendState.cs` | 11 | 后端播放状态枚举 |
-| `PlaybackEngine.cs` | 671 | 队列、随机/循环、切歌、加载竞态、播放状态与后端协调 |
+| `PlaybackEngine.cs` | 705 | 队列、随机/循环、切歌、加载竞态、播放状态与后端协调 |
 | `PlaybackSelectionResult.cs` | 13 | 曲目选择结果枚举 |
 | `RepeatMode.cs` | 11 | 引擎循环模式枚举 |
 | `TrackData.cs` | 13 | 引擎运行时曲目数据模型 |
@@ -418,7 +418,7 @@ MicaTune/
 | `PlayerViewModel.cs` | 516 | 面向 UI 的薄门面，保留公开状态/操作并编排上述组件与通知投影 |
 | `LibraryService.cs` | 586 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
-| `PlaybackService.cs` | 185 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配，UI 线程事件派发 |
+| `PlaybackService.cs` | 227 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配、源版本门控与 UI 线程事件派发 |
 | `PlaybackStateService.cs` | 101 | 缓存播放状态 `cache/playback-states.cfg` 写前语义校验与事务读写 |
 | `PreferencesService.cs` | 101 | 用户偏好 `userdata/config/autoexec.cfg` 写前语义校验与事务读写 |
 | `CoverCacheService.cs` | 154 | `cache/covers/<TrackID>` 封面缓存校验、原始缩略图写入与删除 |
@@ -467,7 +467,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
 | `MicaTune.App.Config.Tests` | 2 文件 / 800 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持与 ViewModel 职责组件检查 |
-| `MicaTune.Engine.Tests` | 4 文件 / 1045 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/定位/失败/结束处理测试 |
+| `MicaTune.Engine.Tests` | 4 文件 / 1174 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MicaTuneData/` 已在 `.gitignore` 中忽略。
@@ -1188,22 +1188,24 @@ _player = new MediaPlayer
 
 ### 9.2 加载新曲目
 
-`PlaybackEngine.SelectTrackAsync` 使用版本号防止异步竞态：
+`PlaybackEngine.SelectTrackAsync` 使用版本号和取消令牌防止异步竞态：
 
 - `_loadVersion`：每次发起新加载递增。
-- `_sourceVersion`：真正设置媒体源时的版本。
+- `_sourceVersion`：当前加载请求对应的源版本；`MediaOpened` 返回的版本必须同时匹配 `_loadVersion` 与 `_sourceVersion`。
+- `_pendingLoadCancellation`：取消被新选择、清空队列或释放操作取代的在途加载。
 - `_pendingTrackId`：等待打开的曲目 ID。
 
 流程：
 
-1. 暂停当前音频。
-2. 设置新当前曲目。
-3. 记录 `_pendingAutoplay` 与 `_pendingSeek`。
-4. 状态标记 `_isBusy=true`。
-5. 调用 `IPlaybackBackend.SetSourceAsync(filePath)`；Windows 适配器异步解析 `StorageFile` 并设置 `MediaPlayer.Source`。
-6. 版本仍有效时记录 `_sourceVersion`。
-7. `MediaOpened` 后：
-   - 校验版本和曲目 ID。
+1. 递增加载版本并取消此前仍在等待的后端源请求。
+2. 暂停当前音频。
+3. 设置新当前曲目与 `_sourceVersion`。
+4. 记录 `_pendingAutoplay` 与 `_pendingSeek`。
+5. 状态标记 `_isBusy=true`。
+6. 调用 `IPlaybackBackend.SetSourceAsync(filePath, sourceVersion, cancellationToken)`；Windows 适配器异步解析 `StorageFile`，只有请求仍是最新且未取消时才设置 `MediaPlayer.Source`。
+7. 后端返回已应用且版本仍有效时返回 `LoadStarted`；过期请求返回 `Superseded`。
+8. `MediaOpened` 后：
+   - 校验事件携带的源版本、加载版本、当前 `_sourceVersion` 和曲目 ID。
    - 记录 `_sourceTrackId`。
    - 读取自然时长。
    - 更新系统媒体元数据。
@@ -1211,7 +1213,7 @@ _player = new MediaPlayer
    - 应用待跳转位置。
    - 根据 `_pendingAutoplay` 决定是否播放。
 
-如果中间又选择了另一首，旧异步结果会被版本检查丢弃。
+如果中间又选择了另一首，旧异步结果不再修改后端 Source，迟到的旧 `MediaOpened` 也会因源版本不匹配而被忽略。清空队列和释放引擎同样会使在途加载失效。
 
 ### 9.3 播放状态
 
@@ -1949,8 +1951,9 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 `MicaTune.App.Services.PlaybackService`（实现 `IPlaybackBackend`）：
 
 - 封装 `MediaPlayer` 与 SMTC。
-- 将 `PlaybackBackendState`、媒体事件、位置和时长派发回 UI 线程。
-- 实现 `SetSourceAsync(string)`、`TrySetPosition(TimeSpan)`、`ClearSource()`、`Play()`、`Pause()`、`UpdateMetadata(TrackData)`、`UpdateTransportStatus(bool)` 和 `Dispose()`。
+- 将 `PlaybackBackendState`、媒体事件、位置和时长派发回 UI 线程；`MediaOpened` 携带当前活动源版本。
+- 实现 `SetSourceAsync(string, long, CancellationToken)`、`TrySetPosition(TimeSpan)`、`ClearSource()`、`Play()`、`Pause()`、`UpdateMetadata(TrackData)`、`UpdateTransportStatus(bool)` 和 `Dispose()`。
+- 记录最新请求版本与当前活动源版本，过期或已取消的 `StorageFile` 解析结果不会覆盖 `_player.Source`。
 
 `MicaTune.ViewModels.PlaybackCoordinator`：
 
@@ -2798,6 +2801,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 便携包校验确认 XBF/PRI、两个原生 DLL、自包含运行时、项目许可与 14 份第三方声明齐全；无 PDB、`MicaTuneData`、`cache` 或 `userdata`；第三方声明哈希全部匹配；自编原生 DLL 无动态 VC++/UCRT 依赖。
 - 解压后的 beta.1 便携包可正常启动，并在干净安装的 Windows 10 22H2 Home 上正常启动。
 - 后续 Beta 迭代以缺陷修复、低风险优化和稳定性验证为主。
+
+### 18.36 Beta.1 后续修复：切歌异步加载竞态
+
+- `PlaybackEngine` 为每次源加载分配递增版本并传递取消令牌；新选择、清空队列和释放会使旧加载失效。
+- `IPlaybackBackend.SetSourceAsync` 接收源版本与取消令牌，`MediaOpened` 返回活动源版本；Windows 适配器只在请求仍为最新时提交 `MediaPlayer.Source`，`PlaybackEngine` 只接受与当前加载匹配的打开事件。
+- `MicaTune.Engine.Tests` 新增 14 项检查，覆盖新加载先完成而旧加载后完成、旧结果不得覆盖新 Source、迟到旧 `MediaOpened` 忽略、清空队列与释放取消在途加载；当前为 248 项。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 248）。
+- 本次修复不改变版本号、CFG schema、UI 布局或用户可见功能；未执行真实窗口 UI Automation 和便携打包。
 
 ---
 

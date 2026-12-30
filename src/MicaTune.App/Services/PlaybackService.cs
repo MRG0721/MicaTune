@@ -13,7 +13,11 @@ namespace MicaTune.Services;
 public sealed class PlaybackService : IPlaybackBackend
 {
     private readonly DispatcherQueue _dispatcher;
+    private readonly object _sourceGate = new();
     private readonly MediaPlayer _player;
+    private long _activeSourceVersion;
+    private long _latestSourceVersion;
+    private bool _disposed;
 
     public PlaybackService(DispatcherQueue dispatcher)
     {
@@ -25,8 +29,9 @@ public sealed class PlaybackService : IPlaybackBackend
 
         _player.MediaOpened += (_, _) =>
         {
+            var sourceVersion = Volatile.Read(ref _activeSourceVersion);
             AppLog.Info($"Media opened. Duration={_player.PlaybackSession.NaturalDuration}.");
-            Dispatch(() => MediaOpened?.Invoke());
+            Dispatch(() => MediaOpened?.Invoke(sourceVersion));
         };
         _player.MediaEnded += (_, _) =>
         {
@@ -69,7 +74,7 @@ public sealed class PlaybackService : IPlaybackBackend
         };
     }
 
-    public event Action? MediaOpened;
+    public event Action<long>? MediaOpened;
 
     public event Action? MediaEnded;
 
@@ -102,11 +107,32 @@ public sealed class PlaybackService : IPlaybackBackend
         set => _player.IsMuted = value;
     }
 
-    public async Task SetSourceAsync(string filePath)
+    public async Task<bool> SetSourceAsync(
+        string filePath,
+        long sourceVersion,
+        CancellationToken cancellationToken)
     {
+        lock (_sourceGate)
+        {
+            _latestSourceVersion = sourceVersion;
+        }
+
         var file = await StorageFile.GetFileFromPathAsync(filePath);
-        _player.Source = MediaSource.CreateFromStorageFile(file);
-        AppLog.Info($"Queued media file: {file.Name}.");
+        lock (_sourceGate)
+        {
+            if (_disposed
+                || cancellationToken.IsCancellationRequested
+                || sourceVersion != _latestSourceVersion)
+            {
+                return false;
+            }
+
+            var mediaSource = MediaSource.CreateFromStorageFile(file);
+            Volatile.Write(ref _activeSourceVersion, sourceVersion);
+            _player.Source = mediaSource;
+            AppLog.Info($"Queued media file: {file.Name}.");
+            return true;
+        }
     }
 
     public bool TrySetPosition(TimeSpan position)
@@ -125,8 +151,13 @@ public sealed class PlaybackService : IPlaybackBackend
 
     public void ClearSource()
     {
-        _player.Pause();
-        _player.Source = null;
+        lock (_sourceGate)
+        {
+            _latestSourceVersion++;
+            Volatile.Write(ref _activeSourceVersion, 0);
+            _player.Pause();
+            _player.Source = null;
+        }
     }
 
     public void Play() => _player.Play();
@@ -167,7 +198,18 @@ public sealed class PlaybackService : IPlaybackBackend
 
     public void Dispose()
     {
-        _player.Dispose();
+        lock (_sourceGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _latestSourceVersion++;
+            Volatile.Write(ref _activeSourceVersion, 0);
+            _player.Dispose();
+        }
     }
 
     private void Dispatch(Action action)

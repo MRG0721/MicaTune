@@ -224,6 +224,63 @@ internal static class Program
         Check(raceBackend.MetadataUpdates.SequenceEqual(new[] { second }), "latest metadata is applied");
         Check(raceBackend.PlayCalls == 1, "latest autoplay starts once");
 
+        var outOfOrderBackend = new FakePlaybackBackend
+        {
+            HoldSetSource = true,
+            Duration = TimeSpan.FromSeconds(10)
+        };
+        using var outOfOrderEngine = CreateEngine(outOfOrderBackend);
+        outOfOrderEngine.SetQueue([first, second]);
+        var outOfOrderFirst = outOfOrderEngine.SelectTrackAsync(
+            first,
+            autoplay: true,
+            TimeSpan.Zero);
+        var outOfOrderSecond = outOfOrderEngine.SelectTrackAsync(
+            second,
+            autoplay: true,
+            TimeSpan.Zero);
+        var firstSourceVersion = outOfOrderBackend.SetSourceVersions[0];
+        var secondSourceVersion = outOfOrderBackend.SetSourceVersions[1];
+        Check(
+            firstSourceVersion != secondSourceVersion,
+            "each source load receives a distinct version");
+
+        outOfOrderBackend.CompletePendingSource(1);
+        Check(
+            await outOfOrderSecond == PlaybackSelectionResult.LoadStarted,
+            "newer load completes first");
+        Check(
+            outOfOrderBackend.CurrentSourcePath == second.FilePath
+                && outOfOrderBackend.ActiveSourceVersion == secondSourceVersion,
+            "newer source becomes backend active source");
+
+        outOfOrderBackend.CompletePendingSource(0);
+        Check(
+            await outOfOrderFirst == PlaybackSelectionResult.Superseded,
+            "older load remains superseded after newer completion");
+        Check(
+            outOfOrderBackend.CurrentSourcePath == second.FilePath
+                && outOfOrderBackend.ActiveSourceVersion == secondSourceVersion,
+            "stale completion does not overwrite newer backend source");
+
+        outOfOrderBackend.RaiseMediaOpenedForVersion(firstSourceVersion);
+        Check(
+            outOfOrderEngine.IsBusy,
+            "late media-open event from older source is ignored");
+        Check(
+            outOfOrderBackend.MetadataUpdates.Count == 0,
+            "late older media-open event does not update metadata");
+
+        outOfOrderBackend.RaiseMediaOpened();
+        Check(!outOfOrderEngine.IsBusy, "newer tagged media-open completes load");
+        Check(
+            outOfOrderEngine.CurrentTrack == second,
+            "newer tagged media-open keeps latest track current");
+        Check(
+            outOfOrderBackend.MetadataUpdates.SequenceEqual(new[] { second }),
+            "newer tagged media-open applies latest metadata");
+        Check(outOfOrderBackend.PlayCalls == 1, "newer tagged media-open autoplays once");
+
         var failure = new IOException("source not found");
         var failingBackend = new FakePlaybackBackend
         {
@@ -278,12 +335,32 @@ internal static class Program
         disposeEngine.Dispose();
         disposeBackend.CompletePendingSource(0);
         Check(await pendingLoad == PlaybackSelectionResult.Superseded, "dispose supersedes pending load");
+        Check(disposeBackend.CurrentSourcePath is null, "dispose prevents stale source completion");
         Check(disposeBackend.DisposeCalls == 1, "dispose releases backend");
         Check(
             await disposeEngine.SelectTrackAsync(first, true, TimeSpan.Zero)
                 == PlaybackSelectionResult.Superseded,
             "disposed engine rejects selections");
         Check(disposeBackend.SetSourceCalls.Count == 1, "disposed engine does not touch backend");
+
+        var clearBackend = new FakePlaybackBackend
+        {
+            HoldSetSource = true
+        };
+        using var clearEngine = CreateEngine(clearBackend);
+        clearEngine.SetQueue([first]);
+        var pendingClearLoad = clearEngine.SelectTrackAsync(
+            first,
+            autoplay: true,
+            TimeSpan.Zero);
+        clearEngine.ClearQueue();
+        clearBackend.CompletePendingSource(0);
+        Check(
+            await pendingClearLoad == PlaybackSelectionResult.Superseded,
+            "clearing queue supersedes pending source load");
+        Check(
+            clearBackend.CurrentSourcePath is null,
+            "clearing queue prevents stale source completion");
     }
 
     private static async Task TestTogglePlayPauseAndEndReset()

@@ -5,7 +5,7 @@ namespace MicaTune.Engine.Tests;
 
 internal sealed class FakePlaybackBackend : IPlaybackBackend
 {
-    public event Action? MediaOpened;
+    public event Action<long>? MediaOpened;
 
     public event Action? MediaEnded;
 
@@ -23,13 +23,15 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
 
     public List<string> SetSourceCalls { get; } = [];
 
+    public List<long> SetSourceVersions { get; } = [];
+
     public List<TimeSpan> PositionRequests { get; } = [];
 
     public List<TrackData> MetadataUpdates { get; } = [];
 
     public List<bool> TransportStatusUpdates { get; } = [];
 
-    public List<TaskCompletionSource> PendingSourceCompletions { get; } = [];
+    public List<TaskCompletionSource<bool>> PendingSourceCompletions { get; } = [];
 
     public Exception? SetSourceException { get; set; }
 
@@ -38,6 +40,8 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
     public bool TrySetPositionSucceeds { get; set; } = true;
 
     public string? CurrentSourcePath { get; private set; }
+
+    public long ActiveSourceVersion { get; private set; }
 
     public PlaybackBackendState PlaybackState { get; private set; }
 
@@ -55,24 +59,38 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
 
     public int DisposeCalls { get; private set; }
 
-    public Task SetSourceAsync(string filePath)
+    private readonly List<PendingSourceRequest> _pendingSourceRequests = [];
+    private long _latestSourceVersion;
+
+    public Task<bool> SetSourceAsync(
+        string filePath,
+        long sourceVersion,
+        CancellationToken cancellationToken)
     {
         SetSourceCalls.Add(filePath);
-        CurrentSourcePath = filePath;
+        SetSourceVersions.Add(sourceVersion);
+        _latestSourceVersion = sourceVersion;
 
         if (SetSourceException is not null)
         {
-            return Task.FromException(SetSourceException);
+            return Task.FromException<bool>(SetSourceException);
         }
 
         if (HoldSetSource)
         {
-            var completion = new TaskCompletionSource();
+            var completion = new TaskCompletionSource<bool>();
             PendingSourceCompletions.Add(completion);
+            _pendingSourceRequests.Add(new PendingSourceRequest(
+                filePath,
+                sourceVersion,
+                cancellationToken));
             return completion.Task;
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(TryApplySource(
+            filePath,
+            sourceVersion,
+            cancellationToken));
     }
 
     public void CompletePendingSource(int index, Exception? exception = null)
@@ -80,7 +98,11 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
         var completion = PendingSourceCompletions[index];
         if (exception is null)
         {
-            completion.TrySetResult();
+            var request = _pendingSourceRequests[index];
+            completion.TrySetResult(TryApplySource(
+                request.FilePath,
+                request.SourceVersion,
+                request.CancellationToken));
         }
         else
         {
@@ -97,6 +119,8 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
     public void ClearSource()
     {
         ClearSourceCalls++;
+        _latestSourceVersion++;
+        ActiveSourceVersion = 0;
         CurrentSourcePath = null;
         PlaybackState = PlaybackBackendState.None;
     }
@@ -126,11 +150,18 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
     public void Dispose()
     {
         DisposeCalls++;
+        _latestSourceVersion++;
+        ActiveSourceVersion = 0;
     }
 
     public void RaiseMediaOpened()
     {
-        MediaOpened?.Invoke();
+        MediaOpened?.Invoke(ActiveSourceVersion);
+    }
+
+    public void RaiseMediaOpenedForVersion(long sourceVersion)
+    {
+        MediaOpened?.Invoke(sourceVersion);
     }
 
     public void RaiseMediaEnded()
@@ -179,4 +210,25 @@ internal sealed class FakePlaybackBackend : IPlaybackBackend
         PlaybackState = state;
         PlaybackStateChanged?.Invoke(state);
     }
+
+    private bool TryApplySource(
+        string filePath,
+        long sourceVersion,
+        CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested
+            || sourceVersion != _latestSourceVersion)
+        {
+            return false;
+        }
+
+        CurrentSourcePath = filePath;
+        ActiveSourceVersion = sourceVersion;
+        return true;
+    }
+
+    private sealed record PendingSourceRequest(
+        string FilePath,
+        long SourceVersion,
+        CancellationToken CancellationToken);
 }

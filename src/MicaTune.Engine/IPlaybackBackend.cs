@@ -5,7 +5,7 @@ namespace MicaTune.Engine;
 
 public interface IPlaybackBackend : IDisposable
 {
-    event Action? MediaOpened;
+    event Action<long>? MediaOpened;
 
     event Action? MediaEnded;
 
@@ -29,7 +29,10 @@ public interface IPlaybackBackend : IDisposable
 
     bool IsMuted { get; set; }
 
-    Task SetSourceAsync(string filePath);
+    Task<bool> SetSourceAsync(
+        string filePath,
+        long sourceVersion,
+        CancellationToken cancellationToken);
 
     bool TrySetPosition(TimeSpan position);
 
