@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-30
-> 适用版本：`0.1.0-beta.3`（Beta 测试阶段）
+> 适用版本：`0.1.0-beta.4`（Beta 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -165,7 +165,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-beta.3 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-beta.4 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -235,7 +235,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-beta.3</Version>
+<Version>0.1.0-beta.4</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -933,7 +933,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-beta.3` 信息版本和 Beta 测试阶段标识。
+- MicaTune、产品说明、`0.1.0-beta.4` 信息版本和 Beta 测试阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -2223,7 +2223,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.3` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.4` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2435,12 +2435,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-beta.3` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-beta.4` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-beta.3` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-beta.4` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-beta.3` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-beta.4` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2846,6 +2846,17 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `MicaTune.App.Config.Tests` 新增 8 项字形映射检查，当前为 130 项；Debug x64 与 Release x64 完整解决方案无警告构建通过，五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 130 / 262）。
 - 本次不增加项目 XBF 或发布必需文件，不改变 `Package-Portable.ps1` 的必需资源列表。
 - 该修改发生在 `v0.1.0-beta.3` 发布之后，不包含在已发布的 Beta.3 便携 ZIP 中。
+
+### 18.40 `v0.1.0-beta.4` 分发准备
+
+- 将 App 与 Engine 项目版本、关于页、README 和 HANDBOOK 的当前版本同步到 `0.1.0-beta.4`。
+- 该版本保持 Beta 功能、CFG schema、默认值、数据职责和 C++20 迁移冻结；包含 `v0.1.0-beta.3` 后的四档静态音量图标修复和内部代码组织整理，不包含候选缺陷修复。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 130 / 262）。
+- Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-beta.4`；预发布水印继续自动启用。
+- `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-beta.4-win-x64-portable.zip`：发布目录 559 文件 / 255,228,363 字节（约 243.4 MiB）；ZIP 为 560 条目（1 个顶层目录条目 + 559 个文件条目）/ 98,557,053 字节（约 93.99 MiB）；独立 SHA-256 与 `.sha256` 均为 `cca3725ce49e1b4ec388f4d4fb19d715222ce3b1cd43c50d5876d878f84e74d1`。
+- ZIP 只有单顶层目录 `MicaTune-0.1.0-beta.4-win-x64`，必需 EXE/DLL、11 个 XBF、`MicaTune.pri`、自包含 .NET 11.0.1 Runtime、项目许可和 14 份第三方声明均齐全；不含 PDB、`MicaTuneData`、`cache` 或 `userdata`。
+- `THIRD-PARTY-NOTICES/SHA256SUMS.txt` 的 14 份声明哈希全部匹配；两个自编 Release 原生 DLL 仅依赖 `KERNEL32.dll`，无 `VCRUNTIME*`、`MSVCP*` 或 `ucrtbase`；包内 App/Engine/EXE `ProductVersion` 均为 `0.1.0-beta.4`，`AboutPage.xbf` 已包含 Beta.4 文本。
+- 未自动执行解压副本的真实窗口启动或 UI Automation，以保护本机真实数据目录；便携 ZIP 与 `.sha256` 已生成，尚未发布。
 
 ---
 
@@ -3954,11 +3965,11 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前阶段为 `0.1.0-beta.3`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性和低风险优化。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
+当前阶段为 `0.1.0-beta.4`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性、低风险优化和内部整理。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
 ### 下一条 Beta 稳定性路线：候选缺陷修复
 
-以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.3` 中修改：
+以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.4` 中修改：
 
 - 修复单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题，并补充队列边界回归测试。
 - 修复盘符根目录与 UNC 共享根目录作为 Library Root 时前缀验证失败的问题，并补充路径解析测试。
