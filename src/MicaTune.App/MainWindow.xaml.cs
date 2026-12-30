@@ -172,6 +172,12 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Resize(new SizeInt32(1180, 780));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "MicaTune.ico");
+        if (File.Exists(iconPath))
+        {
+            AppWindow.SetIcon(iconPath);
+        }
     }
 
     private void SubscribeWindowEvents()

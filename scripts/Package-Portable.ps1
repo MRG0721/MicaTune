@@ -93,6 +93,7 @@ $requiredPaths = @(
     'MicaTune.Engine.dll'
     'MicaTune.Config.Native.dll'
     'MicaTune.Storage.Native.dll'
+    'MicaTune.ico'
     'MicaTune.deps.json'
     'MicaTune.runtimeconfig.json'
     'coreclr.dll'

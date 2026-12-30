@@ -46,17 +46,12 @@
                 Margin="0,8"
                 HorizontalAlignment="Center"
                 Spacing="16">
-                <Border
+                <Image
                     Width="72"
                     Height="72"
                     HorizontalAlignment="Center"
-                    Background="{ThemeResource AccentFillColorDefaultBrush}"
-                    CornerRadius="12">
-                    <FontIcon
-                        FontSize="34"
-                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                        Glyph="&#xE8D6;" />
-                </Border>
+                    Source="ms-appx:///MicaTune.ico"
+                    Stretch="Uniform" />
                 <StackPanel Spacing="4">
                     <TextBlock
                         HorizontalAlignment="Center"
@@ -72,7 +67,7 @@
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="版本 0.1.0-beta.5 · Beta 测试阶段" />
+                        Text="版本 0.1.0-rc.1 · RC 测试阶段" />
                 </StackPanel>
 
                 <Border

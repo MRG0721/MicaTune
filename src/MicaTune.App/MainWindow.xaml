@@ -47,16 +47,11 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="10">
-                <Border
+                <Image
                     Width="24"
                     Height="24"
-                    Background="{ThemeResource AccentFillColorDefaultBrush}"
-                    CornerRadius="4">
-                    <FontIcon
-                        FontSize="13"
-                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                        Glyph="&#xE8D6;" />
-                </Border>
+                    Source="ms-appx:///MicaTune.ico"
+                    Stretch="Uniform" />
                 <TextBlock
                     VerticalAlignment="Center"
                     FontSize="12"

@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-30
-> 适用版本：`0.1.0-beta.5`（Beta 测试阶段）
+> 适用版本：`0.1.0-rc.1`（RC 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -168,7 +168,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-beta.5 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-rc.1 · RC 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -205,6 +205,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 | 架构 | x64 |
 | 运行时标识符 | `win-x64` |
 | 应用模型 | 非打包桌面应用，`WindowsPackageType=None` |
+| 应用图标 | `res/MicaTune.ico`（16–256 px，32-bit）；嵌入可执行文件并作为窗口/标题栏资源携带 |
 | Windows App SDK | `2.7.2`，自包含 |
 | Windows SDK Build Tools | `10.0.28000.3231` |
 | MSIX 工具 | 关闭，`EnableMsixTooling=false` |
@@ -238,11 +239,12 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-beta.5</Version>
+<Version>0.1.0-rc.1</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
 <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+<ApplicationIcon>..\..\res\MicaTune.ico</ApplicationIcon>
 <UseWinUI>true</UseWinUI>
 <WindowsPackageType>None</WindowsPackageType>
 <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
@@ -260,6 +262,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 - `EnableWatermark` 未由外部指定时，根据 `Version` 是否包含 `-` 自动计算：`0.1.0-alpha.10`、`0.3.0-beta.3`、`1.2.0-rc.2` 启用，`0.1.0`、`0.2.0` 等稳定版本禁用。
 - 可在命令行用 `/p:EnableWatermark=true` 强制启用，或用 `/p:EnableWatermark=false` 强制禁用；这类覆盖仅限本地诊断，正式稳定版不得强制启用。
 - 仅 `EnableWatermark=true` 时定义 `WATERMARK_ENABLED`，并保留 `Controls/WatermarkOverlay.xaml(.cs)` 的 `Page`/`Compile` 项；禁用时会移除这两个构建项。
+- `ApplicationIcon` 将 `res/MicaTune.ico` 嵌入 `MicaTune.exe`，供资源管理器、快捷方式和文件关联图标使用；同一文件以 `MicaTune.ico` 复制到构建与发布根目录，供 `AppWindow.SetIcon`、自定义标题栏和关于页加载。
 - 项目没有显式 `Microsoft.Web.WebView2` 包引用；输出目录中的 `WebView2Loader.dll` 是 Windows App SDK/WinUI 依赖链的传递产物，应用当前不使用 WebView。
 - `app.manifest` 启用 `PerMonitorV2` DPI 感知和长路径感知。
 
@@ -277,9 +280,13 @@ MicaTune/
 ├─ LICENSE
 ├─ NOTICE
 ├─ THIRD-PARTY-NOTICES/
+├─ res/
+│  └─ MicaTune.ico
 ├─ .editorconfig
 ├─ .gitignore
 ├─ .gitattributes
+├─ packaging/
+│  └─ MicaTune.iss
 ├─ scripts/
 │  └─ Package-Portable.ps1
 ├─ tests/
@@ -388,7 +395,7 @@ MicaTune/
 
 | 文件 | 行数 | 职责 |
 |---|---:|---|
-| `MicaTune.App.csproj` | 126 | 目标框架、版本、依赖、引擎/原生项目引用、原生 DLL 输出与发布复制、水印条件、许可资源规则 |
+| `MicaTune.App.csproj` | 134 | 目标框架、版本、依赖、应用图标、引擎/原生项目引用、原生 DLL 输出与发布复制、水印条件、许可资源规则 |
 | `MicaTune.Engine.csproj` | 24 | 纯 C# `net11.0` x64 播放引擎类库 |
 | `IPlaybackBackend.cs` | 48 | 平台无关播放后端抽象 |
 | `PlaybackBackendState.cs` | 11 | 后端播放状态枚举 |
@@ -397,14 +404,14 @@ MicaTune/
 | `RepeatMode.cs` | 11 | 引擎循环模式枚举 |
 | `TrackData.cs` | 13 | 引擎运行时曲目数据模型 |
 | `app.manifest` | 21 | PerMonitorV2 DPI 与长路径感知 |
-| `MainWindow.xaml` | 206 | 主窗口壳层、导航/`ContentControl` 页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
-| `MainWindow.xaml.cs` | 1129 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、文件激活排队与条件水印挂载 |
+| `MainWindow.xaml` | 201 | 主窗口壳层、自定义标题栏图标、导航/`ContentControl` 页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
+| `MainWindow.xaml.cs` | 1135 | 选择器、拖放、响应式布局、窗口图标、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、文件激活排队与条件水印挂载 |
 | `PlayerBar.xaml` | 219 | 底部播放栏、曲目信息、播放控制、进度、音量滑块和四档内置字形图标 |
 | `PlayerBar.xaml.cs` | 227 | 播放栏状态同步、交互事件、滑块、滚轮与音量字形映射逻辑 |
 | `WatermarkOverlay.xaml` | 34 | 水印叠加层视觉样式与倾斜画布 |
 | `WatermarkOverlay.xaml.cs` | 91 | 水印挂载、重复排布、窗口尺寸响应与裁剪 |
 | `ControlStyles.xaml` | 85 | 应用级共享按钮、切换按钮与歌曲列表项样式 |
-| `AboutPage.xaml` | 173 | 独立关于页布局、版本信息和外部入口 |
+| `AboutPage.xaml` | 168 | 独立关于页布局、应用图标、版本信息和外部入口 |
 | `AboutPage.xaml.cs` | 74 | 版本显示、返回/许可导航事件与 GitHub 外链 |
 | `AppearancePage.xaml` | 219 | 独立外观页的模式、透明效果与主题色布局 |
 | `AppearancePage.xaml.cs` | 150 | 外观状态同步、选项管理、系统色块和交互事件 |
@@ -938,7 +945,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-beta.5` 信息版本和 Beta 测试阶段标识。
+- MicaTune、产品说明、`0.1.0-rc.1` 信息版本和 RC 测试阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -2223,21 +2230,28 @@ artifacts/
 脚本会：
 
 1. 读取 `MicaTune.App.csproj` 中的 `Version` 并用于目录和 ZIP 命名。
-2. 执行 .NET 与 Windows App SDK 双重自包含发布，并通过 csproj 的 `CopyWinUIResourcesToPublish` 目标补齐发布流程遗漏的项目 XBF/PRI 资源；XBF 按相对目录复制，当前覆盖根目录、`Controls/`、`Resources/` 和 `Views/`。
+2. 执行 .NET 与 Windows App SDK 双重自包含发布，并通过 csproj 的 `CopyWinUIResourcesToPublish` 目标补齐发布流程遗漏的项目 XBF/PRI 资源；XBF 按相对目录复制，当前覆盖根目录、`Controls/`、`Resources/` 和 `Views/`。`MicaTune.ico` 由项目内容项稳定复制到发布根目录。
 3. 删除所有 `.pdb` 和可能出现的 `MicaTuneData/`。
 4. 复制 `README.md` 到发布目录，并保留 `LICENSE`、`NOTICE`、`THIRD-PARTY-NOTICES/`。
-5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
+5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、`MicaTune.ico`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.5` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-rc.1` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ### 16.7 Inno Setup 安装器
 
-- 手工安装器工程位于 `artifacts/InstallerProject/MicaTune.iss`，当前使用 Inno Setup 7.1.1 编译。
+- 受跟踪的手工安装器源位于 `packaging/MicaTune.iss`，当前使用 Inno Setup 7.1.1 编译；`artifacts/InstallerProject/MicaTune.iss` 是打包时复制的临时工作副本，不提交。打包前执行：
+
+```powershell
+Copy-Item '.\packaging\MicaTune.iss' '.\artifacts\InstallerProject\MicaTune.iss' -Force
+```
+
 - 打包源目录固定为 `artifacts/InstallerProject/publish/MicaTune-<Version>-win-x64`；每次打包前必须重新执行当前版本的自包含发布并复制 `README.md`，避免安装器携带旧二进制。
-- 当前 Beta.5 输出为 `MicaTune-Setup-0.1.0-beta.5-win-x64.exe`（69,263,186 字节，产品版本 `0.1.0-beta.5`）；数值文件版本映射为 `0.1.0.5`。
+- 当前手工工程已配置为 `0.1.0-rc.1`，`PublishDir` 指向 `publish\MicaTune-0.1.0-rc.1-win-x64`，数值文件版本映射为 `0.1.0.6`（从 Beta.5 的 `0.1.0.5` 继续单调递增）。当前 RC.1 输出为 `MicaTune-Setup-0.1.0-rc.1-win-x64.exe`（69,869,655 字节，产品版本 `0.1.0-rc.1`）。
 - 安装要求 Windows 10 2004（`10.0.19041`）或更高版本和 x64；默认安装到 Program Files，要求管理员权限，安装完成页提供启动 MicaTune 或打开 `ms-settings:defaultapps` 的选项。
 - 安装器注册 5 个 ProgID、扩展名 `OpenWithProgids`、`Capabilities` 和 `RegisteredApplications`；不写入扩展名默认值，不覆盖用户现有默认应用。卸载清理本应用注册项，但保留 `%LocalAppData%\MicaTune` 用户数据。
+- 安装器通过 `SetupIconFile=..\..\res\MicaTune.ico` 使用同一应用图标；开始菜单、桌面快捷方式、卸载入口、ProgID `DefaultIcon` 和 `Capabilities\ApplicationIcon` 引用 `MicaTune.exe` 内嵌图标。
+- 安装器通过 `LicenseFile=..\..\THIRD-PARTY-NOTICES\Microsoft.WindowsAppSDK-2.7.2-license.txt` 嵌入完整微软 Windows App SDK 许可原文，并在代码中跳过内置 `wpLicense` 页面。许可文本不占用独立页面：“选择安装位置”页在目录输入框下方显示默认未勾选的“我同意”复选框及 `Microsoft Windows App SDK 许可协议` 链接；链接打开安装器内的只读可滚动模态查看器，点击“下一步”时若未勾选则阻止继续并提示。该文本只实现安装界面的强制确认流程，不替代针对具体发行方式的独立法律审查。
 - 编译前需确认 `PublishDir`、`MyAppVersion` 和 `VersionInfoVersion` 与当前源码版本一致；Inno Setup 的 Windows 目录常量为 `{win}`。
 
 ---
@@ -2450,12 +2464,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-beta.5` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-rc.1` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-beta.5` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-rc.1` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-beta.5` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-rc.1` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2884,6 +2898,24 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Inno Setup 7.1.1 编译通过，生成 `MicaTune-Setup-0.1.0-beta.5-win-x64.exe`（69,263,186 字节，产品版本 `0.1.0-beta.5`）；安装器使用的 Beta.5 发布目录已刷新为 559 文件 / 255,235,359 字节，包含文件激活和单实例代码。
 - 实际文件打开已通过安装后的应用验证；单实例转发、安装完成页默认应用设置入口以及完整安装/卸载回归仍需在隔离环境中手动验证。
 
+### 18.42 自定义应用图标
+
+- 添加 `res/MicaTune.ico`，包含 16、24、32、48、64、72、96、128、256 px 共 9 个 32-bit 图像帧。
+- `MicaTune.App.csproj` 通过 `ApplicationIcon` 将图标嵌入 `MicaTune.exe`，并以 `MicaTune.ico` 内容项复制到构建和发布根目录。
+- `MainWindow.InitializeWindowChrome` 在图标文件存在时调用 `AppWindow.SetIcon`，设置窗口、任务栏与 Alt+Tab 图标；自定义标题栏和关于页直接使用 `ms-appx:///MicaTune.ico`。
+- `scripts/Package-Portable.ps1` 将 `MicaTune.ico` 加入发布必需项；受跟踪的 `packaging/MicaTune.iss` 通过 `SetupIconFile` 引用仓库中的同一图标。
+- Debug/Release 完整解决方案无警告构建通过，五套测试在两种配置下全部通过（151 / 65 / 39 / 136 / 262）；已确认图标进入 `MicaTune.exe`、`MicaTune.pri`、构建输出和自包含发布输出。
+
+### 18.43 `v0.1.0-rc.1` 候选发布准备
+
+- 将 App/Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0-rc.1`；关于页阶段文案改为“RC 测试阶段”。
+- RC.1 在 Beta.5 功能集基础上并入自定义应用图标和安装器强制许可确认等分发收尾改动；继续冻结功能、CFG schema、默认值、播放规则、数据职责和 C++20 迁移，不包含后续候选缺陷修复。
+- Debug/Release 完整解决方案无警告构建通过；五套测试在两种配置下全部通过（151 / 65 / 39 / 136 / 262）。
+- Debug/Release 的 App、Engine 与 EXE `ProductVersion` 均为 `0.1.0-rc.1`；预发布水印继续自动启用，输出包含 `Controls\WatermarkOverlay.xbf` 和 `MicaTune.ico`，`AboutPage.xbf` 已包含 RC.1 版本与阶段文案。
+- RC.1 自包含发布目录包含 560 文件 / 256,532,597 字节、11 个 XBF、`MicaTune.ico`，不含 PDB；App/Engine `ProductVersion` 均为 `0.1.0-rc.1`。
+- `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-rc.1-win-x64-portable.zip`：561 个 ZIP 条目、单顶层目录 `MicaTune-0.1.0-rc.1-win-x64`、101,977,951 字节；独立 SHA-256 与 `.sha256` 均为 `55882b043cf9c1eed2c48caeba1314aa9aaa4b896b3f53cdb3942ab36efd0337`。
+- 受跟踪的 `packaging/MicaTune.iss` 已同步为 `MyAppVersion=0.1.0-rc.1`、`PublishDir=publish\MicaTune-0.1.0-rc.1-win-x64` 和 `VersionInfoVersion=0.1.0.6`；每次打包前需复制该脚本到 `artifacts/InstallerProject/`。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2905,7 +2937,6 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 安装器只注册 Open With 与 Capabilities，不强制覆盖 Windows 默认应用；用户需在 Windows“默认应用”设置中自行选择。
 - 单实例激活当前只处理受支持音频文件路径，不处理一次传入多个文件或其他系统激活类型。
 - 没有正式发布的安装包、代码签名和自动更新。
-- 没有应用自定义 `.ico`，可执行文件仍使用默认 WinUI/系统图标外观。
 - 水印当前为固定 `testing` 文本和固定参数，尚未提供配置入口或开关。
 - “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MicaTune，不修改 Windows 系统强调色。
 - “透明效果”开关只控制 MicaTune 自身 Mica/纯色背景，不能绕过 Windows 系统“透明效果”关闭状态。
@@ -2956,7 +2987,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 普通框架依赖构建需要本机 .NET 11 Runtime；自包含便携包已内置 .NET 11 Runtime 和 Windows App SDK Runtime。虽然不使用 WebView，Windows App SDK 仍会携带传递产物 WebView2Loader.dll。
-- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前最新已验证便携包为 Beta.4，Beta.5 当前提供 Inno Setup 安装器，历史 alpha.12 验证见 18.28。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前本地最新分发包为 RC.1 便携 ZIP 与 Inno Setup 安装器，历史 alpha.12 验证见 18.28。
 
 ---
 
@@ -3992,11 +4023,11 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前阶段为 `0.1.0-beta.5`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性、低风险优化和内部整理。文件关联、命令行文件打开和单实例激活作为安装与系统集成的受控能力补充，不改变 CFG schema、默认值、播放规则或音乐库数据职责。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
+当前阶段为 `0.1.0-rc.1`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；RC.1 在 Beta.5 基础上并入应用图标、安装器许可确认等分发收尾改动，继续保持功能、CFG schema、默认值、播放规则和架构迁移冻结。文件关联、命令行文件打开、单实例激活和安装器系统集成作为分发所需的受控能力补充，不改变 CFG schema、默认值、播放规则或音乐库数据职责。0.1.0 RC 阶段仍不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
-### 下一条 Beta 稳定性路线：候选缺陷修复
+### 后续稳定性路线：候选缺陷修复
 
-以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.5` 中修改：
+以下问题不在 `v0.1.0-rc.1` 中修改，保留到后续稳定化迭代处理：
 
 - 修复单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题，并补充队列边界回归测试。
 - 修复盘符根目录与 UNC 共享根目录作为 Library Root 时前缀验证失败的问题，并补充路径解析测试。
@@ -4082,7 +4113,7 @@ volume_wheel_step_percent 5
 ### 后续方向：桌面体验
 
 - 托盘与关闭到托盘。
-- 应用图标、安装包、签名和自动更新。
+- 正式安装包、代码签名和自动更新。
 - 更完整的系统媒体控制。
 
 ### 长期方向：播放器能力
@@ -4172,10 +4203,11 @@ https://aka.ms/WinSDKLicenseURL
 ```text
 LICENSE
 NOTICE
+MicaTune.ico
 THIRD-PARTY-NOTICES/
 ```
 
-因此分发整个输出目录时，会同时携带项目许可和第三方原始声明。
+因此分发整个输出目录时，会同时携带应用图标、项目许可和第三方原始声明。`res/MicaTune.ico` 还作为 `ApplicationIcon` 嵌入 `MicaTune.exe`，供资源管理器、快捷方式和文件关联使用。
 
 与此同时，`MicaTune.App.csproj` 将以下文件嵌入程序集：
 
@@ -4195,6 +4227,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - 自包含便携发布同时分发 .NET Runtime，必须保留其 MIT 许可证与第三方声明。
 - 不能使用 Microsoft 商标暗示官方认可。
 - 不应再把当前 WinUI/Windows App SDK 组合声明为 `GPL-2.0-only`。
+- 安装器已在“选择安装位置”页内嵌 Windows App SDK 许可原文并强制确认；仍需按实际发行地区、渠道和主体身份复核微软许可及最终用户条款。
 - 如果未来移除 Windows App SDK 并迁移到兼容技术栈，应重新审计许可证并更新本目录。
 
 ---

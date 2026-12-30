@@ -62,13 +62,13 @@ public sealed partial class AboutPage : UserControl
 
         if (!string.IsNullOrWhiteSpace(informationalVersion))
         {
-            AboutVersionText.Text = $"版本 {informationalVersion} · Beta 测试阶段";
+            AboutVersionText.Text = $"版本 {informationalVersion} · RC 测试阶段";
             return;
         }
 
         var version = assembly.GetName().Version;
         AboutVersionText.Text = version is null
-            ? "版本 0.1.0.0 · Beta 测试阶段"
-            : $"版本 {version.Major}.{version.Minor}.{version.Build} · Beta 测试阶段";
+            ? "版本 0.1.0.0 · RC 测试阶段"
+            : $"版本 {version.Major}.{version.Minor}.{version.Build} · RC 测试阶段";
     }
 }
