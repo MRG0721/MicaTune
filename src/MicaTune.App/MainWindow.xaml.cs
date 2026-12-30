@@ -1,6 +1,7 @@
 // Copyright 2026 MRG0721
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Concurrent;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -31,8 +32,12 @@ public sealed partial class MainWindow : Window
     private const double HorizontalPageSlideDistance = 160;
 
     private readonly UISettings _uiSettings;
+    private readonly ConcurrentQueue<string> _pendingOpenFiles = new();
+    private readonly TaskCompletionSource _initializationCompleted = new(
+        TaskCreationOptions.RunContinuationsAsynchronously);
 
     private bool _initializationStarted;
+    private bool _processingOpenFiles;
     private bool _compactWidth;
     private bool _compactHeight;
     private int _infoBarVersion;
@@ -84,6 +89,17 @@ public sealed partial class MainWindow : Window
     }
 
     public PlayerViewModel ViewModel { get; }
+
+    internal void RequestOpenFile(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        _pendingOpenFiles.Enqueue(filePath);
+        _ = ProcessPendingOpenFilesAsync();
+    }
 
     private LibraryPage LibraryPage { get; }
 
@@ -185,11 +201,42 @@ public sealed partial class MainWindow : Window
             RootGrid.ActualHeight,
             force: true);
         await ViewModel.InitializeAsync();
+        _initializationCompleted.TrySetResult();
         UpdateLibraryLayout();
         UpdateUiState();
         InitialFocusSink.Focus(FocusState.Programmatic);
         await Task.Delay(120);
         InitialFocusSink.Focus(FocusState.Programmatic);
+    }
+
+    private async Task ProcessPendingOpenFilesAsync()
+    {
+        if (_processingOpenFiles)
+        {
+            return;
+        }
+
+        _processingOpenFiles = true;
+        try
+        {
+            await _initializationCompleted.Task;
+            while (_pendingOpenFiles.TryDequeue(out var filePath))
+            {
+                await ViewModel.OpenExternalFileAsync(filePath);
+            }
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error("Unable to process activated file.", exception);
+        }
+        finally
+        {
+            _processingOpenFiles = false;
+            if (!_pendingOpenFiles.IsEmpty)
+            {
+                _ = ProcessPendingOpenFilesAsync();
+            }
+        }
     }
 
     private void ViewModel_StateChanged() => UpdateUiState();

@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-30
-> 适用版本：`0.1.0-beta.4`（Beta 测试阶段）
+> 适用版本：`0.1.0-beta.5`（Beta 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -153,6 +153,9 @@ MicaTune 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、
 - 更新系统媒体的标题、艺术家和专辑字段。
 - 向系统报告播放/暂停状态。
 - 处理系统媒体控制器的上一首、下一首命令。
+- 使用 Windows App SDK `AppInstance` 保持单实例运行；再次启动时将激活转发到已有主窗口并唤起窗口。
+- 支持文件关联和命令行 `%1` 文件打开：兼容 `Launch`、`CommandLineLaunch`、`File` 激活及启动命令行，校验文件存在且扩展名属于 `.mp3/.flac/.wav/.m4a/.aac` 后，将文件加入音乐库、选中并立即播放。
+- 安装器通过 ProgID、扩展名 `OpenWithProgids` 和 `Capabilities` 注册上述五种格式；不写入扩展名默认值，不覆盖 Windows 用户选择，并在安装完成页提供打开 `ms-settings:defaultapps` 的选项。
 
 当前系统媒体元数据固定为：
 
@@ -165,7 +168,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-beta.4 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-beta.5 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -235,7 +238,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-beta.4</Version>
+<Version>0.1.0-beta.5</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -264,7 +267,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 65 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
+当前包含 66 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -321,6 +324,7 @@ MicaTune/
    │  ├─ Resources/
    │  │  └─ ControlStyles.xaml
    │  ├─ Services/
+   │  │  ├─ ActivationFileResolver.cs
    │  │  ├─ AppLog.cs
    │  │  ├─ AppPaths.cs
    │  │  ├─ AppPreferencesConfigMapper.cs
@@ -394,7 +398,7 @@ MicaTune/
 | `TrackData.cs` | 13 | 引擎运行时曲目数据模型 |
 | `app.manifest` | 21 | PerMonitorV2 DPI 与长路径感知 |
 | `MainWindow.xaml` | 206 | 主窗口壳层、导航/`ContentControl` 页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
-| `MainWindow.xaml.cs` | 1034 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、条件水印挂载 |
+| `MainWindow.xaml.cs` | 1129 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、文件激活排队与条件水印挂载 |
 | `PlayerBar.xaml` | 219 | 底部播放栏、曲目信息、播放控制、进度、音量滑块和四档内置字形图标 |
 | `PlayerBar.xaml.cs` | 227 | 播放栏状态同步、交互事件、滑块、滚轮与音量字形映射逻辑 |
 | `WatermarkOverlay.xaml` | 34 | 水印叠加层视觉样式与倾斜画布 |
@@ -416,7 +420,7 @@ MicaTune/
 | `CoverScheduler.cs` | 252 | 封面缓存读取、Shell 缩略图回退、并发门控、按曲目取消与完成通知 |
 | `LibraryTrackCollection.cs` | 122 | 音乐库完整集合、过滤集合、搜索查询与按 ID 查找 |
 | `PlaybackCoordinator.cs` | 322 | 持有 `PlaybackEngine`，协调播放操作、引擎事件和双文件持久化 |
-| `PlayerViewModel.cs` | 516 | 面向 UI 的薄门面，保留公开状态/操作并编排上述组件与通知投影 |
+| `PlayerViewModel.cs` | 546 | 面向 UI 的薄门面，保留公开状态/操作并编排上述组件、外部文件打开与通知投影 |
 | `LibraryService.cs` | 586 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
 | `PlaybackService.cs` | 227 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配、源版本门控与 UI 线程事件派发 |
@@ -437,7 +441,8 @@ MicaTune/
 | `LibraryState.cs` | 11 | 音乐库根状态容器 |
 | `LibraryRoot.cs` | 11 | 音乐库目录根模型 |
 | `TrackEntry.cs` | 17 | 音乐库持久化曲目条目 |
-| `App.xaml(.cs)` | 41 | WinUI 应用入口、日志初始化、共享资源合并与控件资源 |
+| `ActivationFileResolver.cs` | 156 | `Launch`/`CommandLineLaunch`/`File` 激活与启动命令行文件路径解析、白名单和存在性校验 |
+| `App.xaml(.cs)` | 142 | WinUI 应用入口、单实例注册与激活转发、日志初始化、共享资源合并与控件资源 |
 
 CFG 托管持久化层规模：
 
@@ -467,7 +472,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MicaTune.App.Config.Tests` | 2 文件 / 834 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件与音量字形映射检查 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 888 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件、文件激活解析与音量字形映射检查 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1231 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/失败重试/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
@@ -933,7 +938,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-beta.4` 信息版本和 Beta 测试阶段标识。
+- MicaTune、产品说明、`0.1.0-beta.5` 信息版本和 Beta 测试阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -1907,6 +1912,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 | `ApplySearch(string?)` | 更新过滤结果 |
 | `AddFilesAsync(...)` | 添加多个文件 |
 | `AddScannedFolderAsync(...)` | 添加预扫描文件夹 |
+| `OpenExternalFileAsync(filePath)` | 打开安装器或命令行传入的受支持文件；必要时加入音乐库并立即播放 |
 | `RemoveTrackAsync(id)` | 移除单曲 |
 | `ClearLibrary()` | 清空库 |
 | `SelectTrackAsync(track, autoplay, startAt, allowShellFallback)` | 触发封面检查并委托 `PlaybackCoordinator` 打开曲目 |
@@ -2223,7 +2229,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.4` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.5` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2435,12 +2441,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-beta.4` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-beta.5` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-beta.4` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-beta.5` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-beta.4` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-beta.5` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2858,6 +2864,17 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `THIRD-PARTY-NOTICES/SHA256SUMS.txt` 的 14 份声明哈希全部匹配；两个自编 Release 原生 DLL 仅依赖 `KERNEL32.dll`，无 `VCRUNTIME*`、`MSVCP*` 或 `ucrtbase`；包内 App/Engine/EXE `ProductVersion` 均为 `0.1.0-beta.4`，`AboutPage.xbf` 已包含 Beta.4 文本。
 - 未自动执行解压副本的真实窗口启动或 UI Automation，以保护本机真实数据目录；便携 ZIP 与 `.sha256` 已生成，尚未发布。
 
+### 18.41 文件激活、单实例与 Inno Setup 注册
+
+- 新增 `ActivationFileResolver`，支持解析 `Launch`、`CommandLineLaunch`、`File` 激活数据及启动命令行中的文件路径，并进行引号处理、存在性检查和 `.mp3/.flac/.wav/.m4a/.aac` 白名单校验。
+- `App` 使用 Windows App SDK `AppInstance` 注册固定单实例键；第二实例通过 `RedirectActivationToAsync` 将激活转发给主实例并退出，主实例将文件请求派发到 UI 线程并唤起已有窗口。
+- `MainWindow` 在音乐库初始化完成前排队文件激活请求；`PlayerViewModel.OpenExternalFileAsync` 在必要时将文件加入音乐库，然后选中并立即播放。
+- `MicaTune.App.Config.Tests` 新增 6 项激活路径解析检查，当前总数为 136；Debug/Release 完整解决方案无警告构建通过，五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 136 / 262）。
+- 手动 Inno Setup 工程注册 5 个版本稳定 ProgID、扩展名 `OpenWithProgids` 和 `Capabilities`，并登记 `RegisteredApplications`；安装器不写入扩展名默认值，不强制覆盖用户现有选择。
+- 安装完成页提供打开 `ms-settings:defaultapps` 的选项，方便用户自行选择和更换默认应用。
+- Inno Setup 7.1.1 编译通过，生成 `MicaTune-Setup-0.1.0-beta.5-win-x64.exe`（69,263,186 字节，产品版本 `0.1.0-beta.5`）；安装器使用的 Beta.5 发布目录已刷新为 559 文件 / 255,235,359 字节，包含文件激活和单实例代码。
+- 真实文件关联、单实例转发、安装完成页设置入口以及安装/卸载回归仍需在隔离环境中手动验证。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2876,9 +2893,9 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 不支持歌词页、专辑页、艺术家页。
 - 不支持手动拖拽重排队列。
 - 不支持托盘、关闭到托盘、全局快捷键。
-- 不支持文件关联和命令行打开文件。
-- 不支持单实例激活。
-- 没有安装包、代码签名、自动更新。
+- 安装器只注册 Open With 与 Capabilities，不强制覆盖 Windows 默认应用；用户需在 Windows“默认应用”设置中自行选择。
+- 单实例激活当前只处理受支持音频文件路径，不处理一次传入多个文件或其他系统激活类型。
+- 没有正式发布的安装包、代码签名和自动更新。
 - 没有应用自定义 `.ico`，可执行文件仍使用默认 WinUI/系统图标外观。
 - 水印当前为固定 `testing` 文本和固定参数，尚未提供配置入口或开关。
 - “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MicaTune，不修改 Windows 系统强调色。
@@ -3965,11 +3982,11 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前阶段为 `0.1.0-beta.4`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性、低风险优化和内部整理。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
+当前阶段为 `0.1.0-beta.5`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性、低风险优化和内部整理。文件关联、命令行文件打开和单实例激活作为安装与系统集成的受控能力补充，不改变 CFG schema、默认值、播放规则或音乐库数据职责。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
 ### 下一条 Beta 稳定性路线：候选缺陷修复
 
-以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.4` 中修改：
+以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.5` 中修改：
 
 - 修复单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题，并补充队列边界回归测试。
 - 修复盘符根目录与 UNC 共享根目录作为 Library Root 时前缀验证失败的问题，并补充路径解析测试。
@@ -4054,8 +4071,6 @@ volume_wheel_step_percent 5
 
 ### 后续方向：桌面体验
 
-- 文件关联与命令行启动参数。
-- 单实例激活和已有窗口唤起。
 - 托盘与关闭到托盘。
 - 应用图标、安装包、签名和自动更新。
 - 更完整的系统媒体控制。

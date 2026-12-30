@@ -2,17 +2,18 @@
 
 一个使用 WinUI 3 / C# 前端与 C++20 配置/存储原生模块实现的 Windows 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
 
-当前版本：`0.1.0-beta.4`（Beta 测试阶段）。
+当前版本：`0.1.0-beta.5`（Beta 测试阶段）。
 
 ## 当前功能
 
-比较简陋，没什么高级功能，目前只有基础功能。
-（就是最基本的播放器功能，0.1.0-beta.4 是 Beta 稳定化版本，功能已经冻结...）
-0.1.0-beta.4 延续 Beta 起始快照的功能集，在 Beta.3 基础上包含四档静态音量图标、异步切歌 Source 竞态修复、加载失败后的播放重试与内部代码组织整理。当前 Beta 迭代只修复缺陷、改进稳定性并进行低风险优化和内部整理，不新增功能，也不在 `0.1.0` 的 Beta 阶段启动 C++ AppCore 或播放引擎迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
+目前功能尚不完善，现已冻结功能更新，该状态将维持至 0.1.0 正式版本发布，包括但不限于歌单、歌词等高级功能将在后续版本陆续加入。
+0.1.0-beta.5 延续 Beta 起始快照的功能集，在 Beta.4 基础上补充文件关联、命令行文件打开、单实例激活和 Inno Setup 分发所需注册。当前 Beta 迭代聚焦缺陷修复、稳定性、低风险优化和内部整理，不改变 CFG schema、默认值或播放规则，也不在 `0.1.0` 的 Beta 阶段启动 C++ AppCore 或播放引擎迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
 
 使用的是 MediaPlayer，实际解码仍由本机 Windows 媒体组件决定。当前只按 [Microsoft Learn《Supported codecs》](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs) 中 Windows 随附音频格式表硬性放行 `.mp3`、`.flac`、`.wav`、`.m4a` 和 `.aac`，不探测设备额外安装的编解码器，也不按设备能力动态放行其他格式。
 
 `.ogg` 和 `.opus` 不在该支持表中，当前会被新增导入与文件夹扫描拒绝；旧曲库中已有的对应条目会在启动恢复时移除，同时删除对应封面缓存，但不会删除源音频文件。
+
+应用以单实例运行。通过命令行、文件关联或安装器注册的“打开方式”传入受支持的音频文件路径时，MicaTune 会将文件加入音乐库并立即播放。安装器只注册 Open With 与 Capabilities，不强制覆盖 Windows 默认应用；用户可以在 Windows“默认应用”设置中选择 MicaTune。
 
 ## 应用数据与缓存
 

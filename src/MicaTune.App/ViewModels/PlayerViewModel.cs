@@ -169,6 +169,45 @@ public sealed class PlayerViewModel : IDisposable
         return await AddTrackDataAsync(addedData);
     }
 
+    public async Task<bool> OpenExternalFileAsync(string filePath)
+    {
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(filePath);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            return false;
+        }
+
+        var track = FindTrackByPath(fullPath);
+        if (track is null)
+        {
+            var addedData = _libraryService.AddFiles(new[] { fullPath });
+            if (addedData.Count > 0)
+            {
+                await AddTrackDataAsync(
+                    addedData,
+                    selectIfEmpty: false);
+                track = FindTrackByPath(fullPath);
+            }
+        }
+
+        if (track is null)
+        {
+            return false;
+        }
+
+        await SelectTrackAsync(track, autoplay: true, TimeSpan.Zero);
+        return true;
+    }
+
     public async Task<bool> RemoveTrackAsync(string trackId)
     {
         var track = _library.FindById(trackId);
@@ -367,7 +406,8 @@ public sealed class PlayerViewModel : IDisposable
     }
 
     private async Task<int> AddTrackDataAsync(
-        IReadOnlyList<TrackData> addedData)
+        IReadOnlyList<TrackData> addedData,
+        bool selectIfEmpty = true)
     {
         var addedItems = addedData
             .Select(data => new TrackItem(data))
@@ -379,7 +419,7 @@ public sealed class PlayerViewModel : IDisposable
 
         SyncPlaybackQueue();
         _coverScheduler.QueueLoads(addedItems);
-        if (_currentTrack is null)
+        if (selectIfEmpty && _currentTrack is null)
         {
             await SelectTrackAsync(
                 _library.Tracks[0],
@@ -394,6 +434,13 @@ public sealed class PlayerViewModel : IDisposable
         SavePlaybackState();
         return addedItems.Length;
     }
+
+    private TrackItem? FindTrackByPath(string filePath) =>
+        _library.Tracks.FirstOrDefault(track =>
+            string.Equals(
+                track.FilePath,
+                filePath,
+                StringComparison.OrdinalIgnoreCase));
 
     private void SyncPlaybackQueue()
     {

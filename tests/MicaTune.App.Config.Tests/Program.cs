@@ -48,6 +48,7 @@ internal static class Program
         TestCorruptAndUnsupportedCfgAreNotOverwritten(directory.Path);
         TestMapperValidation();
         TestCoverCacheDelete(directory.Path);
+        TestActivationFileResolver(directory.Path);
         TestLibraryCollectionAndAppearanceState();
         TestVolumeGlyphMapping();
 
@@ -627,6 +628,36 @@ internal static class Program
         Check(!File.Exists(coverPath), "cover cache file removed");
         Check(!service.TryGetExistingPath("18446744073709551615", out _), "deleted cover cache is absent");
         Check(!service.Delete("../outside"), "cover cache traversal rejected");
+    }
+
+    private static void TestActivationFileResolver(string root)
+    {
+        var directory = Path.Combine(root, "activation");
+        Directory.CreateDirectory(directory);
+        var supported = CreateAudioFixture(directory, "Activation Song.wav");
+        var blocked = CreateAudioFixture(directory, "Blocked.ogg");
+        var missing = Path.Combine(directory, "Missing.mp3");
+
+        Check(
+            ActivationFileResolver.TryGetFilePath($"\"{supported}\"") == supported,
+            "activation resolver accepts quoted supported path");
+        Check(
+            ActivationFileResolver.TryGetFilePathFromCommandLine(
+                new[] { "--flag", supported }) == supported,
+            "activation resolver finds supported command-line path");
+        Check(
+            ActivationFileResolver.TryGetFilePath(
+                $"\"{supported}\" \"{blocked}\"") == supported,
+            "activation resolver extracts first quoted path");
+        Check(
+            ActivationFileResolver.TryGetFilePath(blocked) is null,
+            "activation resolver rejects unsupported extension");
+        Check(
+            ActivationFileResolver.TryGetFilePath(missing) is null,
+            "activation resolver rejects missing file");
+        Check(
+            ActivationFileResolver.TryGetFilePath("   ") is null,
+            "activation resolver ignores empty arguments");
     }
 
     private static void TestLibraryCollectionAndAppearanceState()
