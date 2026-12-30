@@ -2829,7 +2829,10 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 该版本包含 `v0.1.0-beta.2` 的异步切歌 Source 竞态修复，以及后续的加载失败后播放重试修复；功能集、CFG schema、默认值、数据职责和 Beta 架构冻结边界保持不变。
 - Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 262）。
 - Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-beta.3`；预发布水印继续自动启用。
-- 本节记录版本与分发准备状态；便携包生成和最终校验结果在完成后另行记录。
+- `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-beta.3-win-x64-portable.zip`：发布目录 559 文件 / 255,223,046 字节（约 243.4 MiB）；ZIP 为 560 条目（1 个顶层目录条目 + 559 个文件条目）/ 98,554,641 字节（约 93.99 MiB）；独立 SHA-256 与 `.sha256` 均为 `a9098707290a8f6bfaa15f8f45209bce8b04f58f0c0bcc98748d1bf4e6b0ea82`。
+- ZIP 只有单顶层目录 `MicaTune-0.1.0-beta.3-win-x64`，必需 EXE/DLL、11 个 XBF、`MicaTune.pri`、自包含 .NET 11.0.1 Runtime、项目许可和 14 份第三方声明均齐全；不含 PDB、`MicaTuneData`、`cache` 或 `userdata`。
+- `THIRD-PARTY-NOTICES/SHA256SUMS.txt` 的 14 份声明哈希全部匹配；两个自编 Release 原生 DLL 均无动态 `VCRUNTIME*`、`MSVCP*` 或 `ucrtbase` 依赖；包内 App/Engine/EXE `ProductVersion` 均为 `0.1.0-beta.3`，`AboutPage.xbf` 已包含 Beta.3 文本。
+- 程序集与包内容校验完成；解压副本的真实窗口启动和界面观察仍须在可接受数据目录影响的环境中完成后再分发。
 
 ---
 
