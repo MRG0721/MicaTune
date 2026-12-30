@@ -1,6 +1,8 @@
 // Copyright 2026 MRG0721
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Runtime.CompilerServices;
+using MicaTune.Controls;
 using MicaTune.Engine;
 using MicaTune.Models;
 using MicaTune.Services;
@@ -13,7 +15,10 @@ internal static class Program
     private static int _checks;
     private static int _failures;
 
-    private static void Check(bool condition, string expression, int line)
+    private static void Check(
+        bool condition,
+        string expression,
+        [CallerLineNumber] int line = 0)
     {
         _checks++;
         if (condition)
@@ -44,6 +49,7 @@ internal static class Program
         TestMapperValidation();
         TestCoverCacheDelete(directory.Path);
         TestLibraryCollectionAndAppearanceState();
+        TestVolumeGlyphMapping();
 
         if (_failures == 0)
         {
@@ -711,6 +717,34 @@ internal static class Program
             title,
             fileName,
             extension));
+    }
+
+    private static void TestVolumeGlyphMapping()
+    {
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0, isMuted: false) == "\uE74F",
+            "volume glyph maps zero volume to muted");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.7, isMuted: true) == "\uE74F",
+            "volume glyph maps mute flag to muted");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(double.NaN, isMuted: false) == "\uE74F",
+            "volume glyph maps non-finite volume to muted");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.1, isMuted: false) == "\uE993",
+            "volume glyph maps one-wave volume");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.33, isMuted: false) == "\uE993",
+            "volume glyph keeps one-wave glyph below first threshold");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.34, isMuted: false) == "\uE994",
+            "volume glyph maps two-wave volume");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.66, isMuted: false) == "\uE994",
+            "volume glyph keeps two-wave glyph below second threshold");
+        Check(
+            PlayerBar.ResolveVolumeGlyph(0.67, isMuted: false) == "\uE995",
+            "volume glyph maps three-wave volume");
     }
 
     private static string CreateAudioFixture(string directory, string fileName)

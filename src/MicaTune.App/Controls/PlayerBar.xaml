@@ -190,9 +190,10 @@
                     PointerWheelChanged="VolumeControl_PointerWheelChanged"
                     Style="{StaticResource VolumeIconButtonStyle}"
                     ToolTipService.ToolTip="静音">
-                    <SymbolIcon
+                    <FontIcon
                         x:Name="VolumeSymbolIcon"
-                        Symbol="Volume" />
+                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                        Glyph="&#xE995;" />
                 </Button>
                 <Slider
                     x:Name="VolumeSlider"

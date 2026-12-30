@@ -95,6 +95,7 @@ MicaTune 是一个面向 Windows 的本地音频播放器，使用纯 WinUI 3、
 - 上一首、下一首。
 - 拖动进度条跳转。
 - 音量滑块。
+- 静音按钮中的扬声器图标使用 Windows 内置矢量字形，在静音、一档、二档、三档间直接切换；不播放动画，不改变高光、明暗或缩放。
 - 鼠标悬停在静音按钮（音量图标）或音量滑块控件上时，可用滚轮调节音量：向上增加、向下降低；每档步长来自 `autoexec.cfg` 的 `volume_wheel_step_percent`（默认 `2`，0 表示禁用）。
 - 静音、取消静音。
 - 列表循环、单曲循环、顺序播放。
@@ -394,8 +395,8 @@ MicaTune/
 | `app.manifest` | 21 | PerMonitorV2 DPI 与长路径感知 |
 | `MainWindow.xaml` | 206 | 主窗口壳层、导航/`ContentControl` 页面宿主、拖放覆盖层、InfoBar 与导航按钮样式 |
 | `MainWindow.xaml.cs` | 1034 | 选择器、拖放、响应式布局、主题/透明/强调色应用、页面实例持有与 `ContentThemeTransition` 导航、独立控件事件协调、条件水印挂载 |
-| `PlayerBar.xaml` | 218 | 底部播放栏、曲目信息、播放控制、进度和音量控件 |
-| `PlayerBar.xaml.cs` | 199 | 播放栏状态同步、交互事件、滑块与音量滚轮逻辑 |
+| `PlayerBar.xaml` | 219 | 底部播放栏、曲目信息、播放控制、进度、音量滑块和四档内置字形图标 |
+| `PlayerBar.xaml.cs` | 227 | 播放栏状态同步、交互事件、滑块、滚轮与音量字形映射逻辑 |
 | `WatermarkOverlay.xaml` | 34 | 水印叠加层视觉样式与倾斜画布 |
 | `WatermarkOverlay.xaml.cs` | 91 | 水印挂载、重复排布、窗口尺寸响应与裁剪 |
 | `ControlStyles.xaml` | 85 | 应用级共享按钮、切换按钮与歌曲列表项样式 |
@@ -466,7 +467,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MicaTune.App.Config.Tests` | 2 文件 / 800 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持与 ViewModel 职责组件检查 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 834 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件与音量字形映射检查 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1231 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/失败重试/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
@@ -835,14 +836,15 @@ PaneFooter：
 右侧：
 
 - 静音按钮。
+- `MuteButton` 内容为单个 `FontIcon`，使用 `SymbolThemeFontFamily` 的 Windows 内置音量字形，在静音、一档、二档和三档间直接切换。
 - `VolumeSlider` 0～1，步进 0.01，宽 82。
 - 百分比文字，宽 32。
 - `MuteButton` 与 `VolumeSlider` 在 `PlayerBar` 内监听 `PointerWheelChanged`；鼠标滚轮每 120 单位增量使用 `ViewModel.VolumeWheelStepPercent / 100`（默认 0.02，0 为禁用）计算目标音量，限制在 0～1 后通过 `VolumeRequested` 交给主窗口。外部 StackPanel 空白与音量百分比文字不响应。
-- `MuteButton` 使用独立 `VolumeIconButtonStyle`：模板仅包含 `ContentPresenter` 与 `SymbolIcon`，没有 `VisualStateManager`、背景过渡、按下动画或缩放；单击只切换 `Volume`/`Mute` 字形。
+- `MuteButton` 使用独立 `VolumeIconButtonStyle`：模板仅包含 `ContentPresenter`，没有 `VisualStateManager`、背景过渡或按下缩放。按钮内容 `VolumeSymbolIcon` 直接替换 Windows 内置字体字形；没有图标动画、高光、变暗或缩放。
 
 ### 7.7 控制图标规范
 
-当前控制按钮使用 WinUI 原生图标控件，不允许改回手写路径图标。除播放/暂停圆按钮外使用 `SymbolIcon`；播放/暂停圆按钮使用 `FontIcon`，从 `SymbolThemeFontFamily` 取用实心白色字形，以匹配强调色圆形按钮：
+除四档音量图标与播放/暂停圆按钮外，控制按钮继续使用 `SymbolIcon`；播放/暂停圆按钮使用 `FontIcon`，从 `SymbolThemeFontFamily` 取用实心白色字形，以匹配强调色圆形按钮。音量图标使用 `FontIcon` 的 Windows 内置矢量字形，直接切换四档，详见 D-026：
 
 | 控件 | 图标 |
 |---|---|
@@ -855,8 +857,7 @@ PaneFooter：
 | 下一首 | `SymbolIcon`：`Next` |
 | 列表循环 | `SymbolIcon`：`RepeatAll` |
 | 单曲循环 | `SymbolIcon`：`RepeatOne` |
-| 音量 | `SymbolIcon`：`Volume` |
-| 静音 | `SymbolIcon`：`Mute` |
+| 音量/静音 | `FontIcon`：`U+E74F` 静音、`U+E993` 一档、`U+E994` 二档、`U+E995` 三档 |
 
 尺寸来自父按钮 `FontSize`：
 
@@ -865,7 +866,7 @@ PaneFooter：
 - 列表播放图标：Viewbox 12。
 - 播放圆按钮：36×36、圆角 18、Padding 0、内容居中；内部 `FontIcon` 使用 FontSize 16，并以 0.94 横向缩放略微收窄。
 
-这套选择源于一次图标迭代：手写 `Path`/Canvas 图标被判定过于简陋且存在裁切，最终改为 Windows 11 官方符号。播放/暂停圆按钮在 `v0.1.0-alpha.2` 中进一步改用同字体内的实心字形，其余控制图标保持不变。
+普通控制图标保持官方符号；四档音量图标是经 D-026 明确允许的例外，因为 `SymbolIcon` 只有静态 `Volume`/`Mute`。`SymbolThemeFontFamily` 同时提供 Segoe Fluent Icons 与 Segoe MDL2 Assets 回退，所选四个码位在 Windows 10 与 Windows 11 的对应字体中均存在；不再使用自绘路径或动画。
 
 ### 7.8 拖放覆盖层
 
@@ -1116,7 +1117,10 @@ ViewModel.ApplySearch(sender.Text);
 
 - `MuteButton` 使用独立 `VolumeIconButtonStyle`，自定义 `ControlTemplate` 只包含 `ContentPresenter`。
 - 模板没有 `VisualStateManager`、`BackgroundTransition`、`PointerDownThemeAnimation` 或任何缩放/位移动画；悬停、按下和禁用都不会改变背景、边框、前景、尺寸或布局。
-- 单击只通过现有逻辑切换 `VolumeSymbolIcon` 的字形（`Volume` / `Mute`）；滚轮事件继续由 `MuteButton.PointerWheelChanged` 处理。
+- 按钮内容 `VolumeSymbolIcon` 只替换 `Glyph`，四个字形全部来自 Windows 内置字体：`U+E74F`、`U+E993`、`U+E994`、`U+E995`。
+- 映射规则：静音、非有限音量或 `volume <= 0.001` 使用 `U+E74F`；其余音量以 `1/3`、`2/3` 为界依次使用 `U+E993`、`U+E994`、`U+E995`。
+- 档位变化只做一次 `FontIcon.Glyph` 直接赋值，不创建动画或变换，不改变高光、明暗、背景、边框和布局尺寸。
+- 该图标只反映应用内 `MediaPlayer.Volume`，不读写 Windows 系统主音量；滚轮事件继续由 `MuteButton.PointerWheelChanged` 处理。
 
 鼠标滚轮：
 
@@ -2265,7 +2269,7 @@ artifacts/
 - `ViewModels/PlaybackCoordinator.cs`：持有播放引擎、处理播放命令、转发引擎事件并协调双文件持久化。
 - `ViewModels/PlayerViewModel.cs`：向 UI 提供播放状态投影和操作入口，协调封面与曲库组件。
 - `ViewModels/CoverScheduler.cs`：在曲目选择/打开时调度封面缓存或按需 Shell 回退。
-- `Controls/PlayerBar.xaml(.cs)`：播放/切歌/随机/循环/静音/定位/音量控件与事件。
+- `Controls/PlayerBar.xaml(.cs)`：播放/切歌/随机/循环/静音/定位/音量控件、四档内置字形映射与事件。
 - `Views/NowPlayingPage.xaml(.cs)`：当前曲目和封面的正在播放展示。
 - `MainWindow.xaml.cs`：接收 `PlayerBar` 事件并调用 `PlayerViewModel`。
 
@@ -2545,7 +2549,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 当前 alpha 发布包包含水印符号；稳定版本会按版本规则自动排除。
 - 将 ZIP 解压到临时目录后，`MicaTune.exe` 从解压目录成功创建真实 `MicaTune` 窗口、保持响应，关于页显示 `版本 0.1.0-alpha.3 · 早期开发阶段`，并在解压目录回退创建完整 `MicaTuneData/cache` 与 `MicaTuneData/userdata` 结构。
 - ZIP 旁生成 LF 换行的 `.sha256` 校验文件；本次 ZIP 的 SHA-256 为 `86570494950acb3d9c024375a60b19ab959c68ff6cc3eeecbf82a206e309795d`，与生成文件一致。
-- `0.1.0-alpha.2` 便携 ZIP 与校验文件当时保留在 `artifacts/` 供历史版本使用；当前工作区已清理生成产物，可按需要重新运行打包脚本生成。
+- `0.1.0-alpha.2` 便携 ZIP 与校验文件属于历史验证产物，不是当前发布基线；可按需要重新运行打包脚本生成。
 
 ### 18.12 GUI 转场动画
 
@@ -2832,7 +2836,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-beta.3-win-x64-portable.zip`：发布目录 559 文件 / 255,223,046 字节（约 243.4 MiB）；ZIP 为 560 条目（1 个顶层目录条目 + 559 个文件条目）/ 98,554,641 字节（约 93.99 MiB）；独立 SHA-256 与 `.sha256` 均为 `a9098707290a8f6bfaa15f8f45209bce8b04f58f0c0bcc98748d1bf4e6b0ea82`。
 - ZIP 只有单顶层目录 `MicaTune-0.1.0-beta.3-win-x64`，必需 EXE/DLL、11 个 XBF、`MicaTune.pri`、自包含 .NET 11.0.1 Runtime、项目许可和 14 份第三方声明均齐全；不含 PDB、`MicaTuneData`、`cache` 或 `userdata`。
 - `THIRD-PARTY-NOTICES/SHA256SUMS.txt` 的 14 份声明哈希全部匹配；两个自编 Release 原生 DLL 均无动态 `VCRUNTIME*`、`MSVCP*` 或 `ucrtbase` 依赖；包内 App/Engine/EXE `ProductVersion` 均为 `0.1.0-beta.3`，`AboutPage.xbf` 已包含 Beta.3 文本。
-- 程序集与包内容校验完成；解压副本的真实窗口启动和界面观察仍须在可接受数据目录影响的环境中完成后再分发。
+- 本地自动校验完成了程序集、包内容、哈希、运行时和许可检查；未自动执行解压副本的真实窗口启动或 UI Automation，以保护本机真实数据目录。`v0.1.0-beta.3` 已作为 GitHub pre-release 发布，附便携 ZIP 和 `.sha256`。
+
+### 18.39 音量图标四档静态切换
+
+- 回退自绘 `VolumeGlyph` 和 Composition 动画；`MuteButton` 恢复为单个 `FontIcon`，直接替换 Windows 内置字体字形。
+- 使用 `SymbolThemeFontFamily` 提供的 Segoe Fluent Icons / Segoe MDL2 Assets：`U+E74F` 静音、`U+E993` 一档、`U+E994` 二档、`U+E995` 三档，四个码位在两个字体中均存在。
+- 档位由 `1/3`、`2/3` 两个边界直接决定；不播放动画，不添加高光、变暗、缩放或其他视觉状态，也不读写 Windows 系统主音量。
+- `MicaTune.App.Config.Tests` 新增 8 项字形映射检查，当前为 130 项；Debug x64 与 Release x64 完整解决方案无警告构建通过，五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 130 / 262）。
+- 本次不增加项目 XBF 或发布必需文件，不改变 `Package-Portable.ps1` 的必需资源列表。
+- 该修改发生在 `v0.1.0-beta.3` 发布之后，不包含在已发布的 Beta.3 便携 ZIP 中。
 
 ---
 
@@ -2969,17 +2982,21 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 与 Windows Shell 的音乐封面解析保持一致。
 - 用 `ThumbnailType.Image` 区分真实图片与通用图标。
 
-### D-006：控制图标使用官方 SymbolIcon
+### D-006：普通控制图标使用官方 SymbolIcon
 
 结论：
 
-- 播放、暂停、上一首、下一首、随机、循环、音量、静音使用 `SymbolIcon`。
+- 上一首、下一首、随机、循环、播放全部和列表播放使用 `SymbolIcon`。
+- 播放/暂停圆按钮使用 `FontIcon` 的实心内置字形。
+- 四档音量/静音图标使用 `FontIcon` 的 Windows 内置矢量字形直接切换，详见 D-026。
 
 原因：
 
 - 与 Windows 11 原生 Fluent 字形一致。
 - 字形尺寸和光学校准由系统处理。
 - 手写路径图标被部分测试用户评价为简陋且存在裁切风险。
+
+> 音量和播放/暂停是明确例外；其余普通控制图标继续遵循本决策。
 
 ### D-007：搜索框保持标准 AutoSuggestBox
 
@@ -3117,18 +3134,20 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 有曲库实测表明，主窗口出现后为无缓存曲目批量调用 `GetThumbnailAsync` 会使 Windows 桌面所有图标闪烁一次；只跳过 Shell 缩略图即可消除。
 - 无缓存曲目多数没有可用封面，启动阶段无需每次重复请求 Shell；把 Shell 回退留在明确的导入或用户选择时机，可消除启动闪烁并保留封面功能。
 
-### D-018：静音按钮仅切换字形，无按压视觉反馈
+### D-018：静音按钮仅切换图标，无按压视觉反馈
 
 结论：
 
 - `MuteButton` 使用专用 `VolumeIconButtonStyle`，模板只保留 `ContentPresenter`，不定义视觉状态、背景过渡、按压缩放或位移动画。
-- 单击只切换 `VolumeSymbolIcon` 的 `Volume` / `Mute` 字形，不改变背景、边框、前景、图标尺寸或其他界面元素。
+- 单击只切换 `VolumeSymbolIcon` 的 Windows 内置音量字形，不改变背景、边框、前景、高光、明暗、缩放或其他界面元素；四档映射见 D-026。
 - 滚轮音量调节仍通过 `MuteButton.PointerWheelChanged` 和 `VolumeSlider.PointerWheelChanged` 工作。
 
 原因：
 
 - 静音点击只改变字形，可避免任何按钮按下缩放或背景/画面变化。
 - 自定义无状态模板可确保按钮视觉只由字形切换决定，同时保留按钮的点击、滚轮和自动化行为。
+
+> 按钮没有按下缩放或背景反馈；图标从两档扩展为四档时仍保持直接字形切换，不使用动画或缩放。
 
 ### D-019：0.1.0-alpha.4 移除旧版根目录迁移兼容
 
@@ -3530,6 +3549,21 @@ C# 映射层负责语义层问题：
 - 当前 C# 过渡架构与 C++20 长期目标之间的边界已记录；Beta 阶段不再承担迁移风险。
 - 先发布起始快照，再通过 `beta.2`、`beta.3` 等迭代收敛问题，比在 Alpha 中持续混合功能、动画和架构变化更容易验证。
 
+### D-026：四档音量图标使用 Windows 内置矢量字形直接切换
+
+结论：
+
+- `MuteButton` 内容使用单个 `FontIcon`，字体来自 `SymbolThemeFontFamily`，即 Segoe Fluent Icons 与 Segoe MDL2 Assets 回退链。
+- 四档字形固定为 `U+E74F` 静音、`U+E993` 一档、`U+E994` 二档、`U+E995` 三档；非静音档位以 `1/3`、`2/3` 为界。
+- 音量变化只替换 `Glyph`，不播放动画，不增加高光、变暗、缩放、位移或透明度变化，也不使用自绘路径。
+- 该图标仅反映 `MediaPlayer.Volume`，不调用 Core Audio，也不修改 Windows 系统主音量。
+
+原因：
+
+- `SymbolIcon` 只有静态 `Volume`/`Mute`，不能满足四档音量反馈；所选四个码位在 Windows 10 与 Windows 11 的 Segoe 图标字体中均存在。
+- 多次自绘矢量和动画尝试未达到预期视觉效果，并在人工验收中仍不稳定；直接使用 Windows 内置矢量字形更稳定，也避免设备相关字形或动画状态问题。
+- 直接切换不引入额外动效、颜色、缩放或布局状态，符合当前按钮无按压视觉反馈的约束。
+
 ---
 
 ## 21. 演进历史
@@ -3582,7 +3616,7 @@ C# 映射层负责语义层问题：
 1. `FontIcon` 字符字形。
 2. 手写 `PathIcon`，出现视口裁切。
 3. `Viewbox + Canvas + Path`，仍被认为简陋。
-4. 最终改为官方 `SymbolIcon`。
+4. 最终改为官方 `SymbolIcon`；后续播放/暂停改用同字体实心字形，四档音量图标按 D-026 使用内置音量字形直接切换。
 
 最终规范见 7.7。
 
@@ -3922,6 +3956,15 @@ volume_wheel_step_percent 5
 
 当前阶段为 `0.1.0-beta.3`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性和低风险优化。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
+### 下一条 Beta 稳定性路线：候选缺陷修复
+
+以下问题保留到下一个 Beta 迭代处理，不在 `v0.1.0-beta.3` 中修改：
+
+- 修复单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题，并补充队列边界回归测试。
+- 修复盘符根目录与 UNC 共享根目录作为 Library Root 时前缀验证失败的问题，并补充路径解析测试。
+- 在删除当前曲目并选择替代曲目后立即保存播放状态，避免异常退出时保留已删除的 Track ID。
+- 为 CFG 保存失败增加用户可见反馈；在实现前先确定失败时保留内存状态并提示，还是回滚本次操作。
+
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 
 这条路线优先于新增功能，是 0.x 阶段的主工程路线。0.x 最终形态的目标是：
@@ -4182,7 +4225,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 所有自编 C++ 项目在 Debug/Release 中分别使用 `/MTd`/`/MT`；新增第三方库已按 D-023 审核运行库和许可证。
 - [ ] `userdata/config/autoexec.cfg` 包含 `volume_wheel_step_percent`（默认 `2`，`0` 禁用）；修改后按该值生效，越界值归一化为 `0`～`100`。
 - [ ] 鼠标悬停在静音按钮或音量滑块控件范围内滚动滚轮时，按配置步长增加/降低音量，并在 0%/100% 正确截断；外部空白不响应。
-- [ ] 单击静音按钮时只切换音量/静音字形，不出现缩放、背景、边框或前景变化；滚轮调节不受影响。
+- [ ] 单击静音按钮时只切换 Windows 内置四档音量字形，不出现动画、高光、明暗、缩放、背景或边框变化；滚轮调节不受影响。
 - [ ] 带封面文件能显示封面。
 - [ ] 无封面文件显示回退。
 - [ ] 启动阶段只读取已有封面缓存，不调用 Shell 缩略图；未缓存曲目保持回退且不写缓存。
@@ -4191,7 +4234,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 移除歌曲、清空音乐库和启动清理失联曲目会删除对应封面缓存；全目录孤儿扫描和源文件修改时间失效仍明确记录为后续工作。
 - [ ] 浅色、深色、跟随系统及标题栏正常。
 - [ ] 窄宽度和矮高度布局正常。
-- [ ] 播放/暂停圆按钮仍为实心 `FontIcon`（`F5B0/F8AE`），其余控制按钮保持官方 `SymbolIcon`。
+- [ ] 播放/暂停圆按钮仍为实心 `FontIcon`（`F5B0/F8AE`），四档音量图标使用 Windows 内置 `FontIcon` 字形直接切换，其余控制按钮保持官方 `SymbolIcon`。
 - [ ] 搜索框保持当前标准 `AutoSuggestBox`。
 - [ ] “设置”为主选项卡，“设置 → 外观/关于”层级与方向正确；设置层级侧栏无残留选中条。
 - [ ] “设置 → 外观”的模式三项、系统透明效果门控、跟随系统与 36 个预设主题色均正常，并能跨重启恢复。

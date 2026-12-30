@@ -14,6 +14,10 @@ namespace MicaTune.Controls;
 public sealed partial class PlayerBar : UserControl
 {
     private const double MouseWheelNotchDelta = 120;
+    private const string MuteGlyph = "\uE74F";
+    private const string LowVolumeGlyph = "\uE993";
+    private const string MediumVolumeGlyph = "\uE994";
+    private const string HighVolumeGlyph = "\uE995";
 
     private bool _updatingUi;
     private bool _hasTracks;
@@ -51,7 +55,6 @@ public sealed partial class PlayerBar : UserControl
             var hasTracks = viewModel.HasTracks;
             var hasDuration = viewModel.Duration > TimeSpan.Zero;
             var initial = track?.Initial ?? "M";
-            var muted = viewModel.IsMuted || viewModel.Volume <= 0.001;
             var coverImage = track?.CoverImage;
             var hasCover = coverImage is not null;
 
@@ -85,9 +88,16 @@ public sealed partial class PlayerBar : UserControl
                 : Symbol.RepeatAll;
             ToolTipService.SetToolTip(RepeatToggle, viewModel.RepeatModeLabel);
 
-            VolumeSymbolIcon.Symbol = muted
-                ? Symbol.Mute
-                : Symbol.Volume;
+            var volumeGlyph = ResolveVolumeGlyph(
+                viewModel.Volume,
+                viewModel.IsMuted);
+            if (!string.Equals(
+                    VolumeSymbolIcon.Glyph,
+                    volumeGlyph,
+                    StringComparison.Ordinal))
+            {
+                VolumeSymbolIcon.Glyph = volumeGlyph;
+            }
             MuteButton.IsEnabled = hasTracks;
             VolumeSlider.IsEnabled = hasTracks;
             VolumeSlider.Value = viewModel.Volume;
@@ -109,6 +119,24 @@ public sealed partial class PlayerBar : UserControl
     public void SetCompactHeight(bool compactHeight)
     {
         PlayerBarGrid.Height = compactHeight ? 76 : 88;
+    }
+
+    internal static string ResolveVolumeGlyph(double volume, bool isMuted)
+    {
+        if (isMuted || !double.IsFinite(volume) || volume <= 0.001)
+        {
+            return MuteGlyph;
+        }
+
+        var normalized = Math.Clamp(volume, 0, 1);
+        if (normalized < 1.0 / 3.0)
+        {
+            return LowVolumeGlyph;
+        }
+
+        return normalized < 2.0 / 3.0
+            ? MediumVolumeGlyph
+            : HighVolumeGlyph;
     }
 
     private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
