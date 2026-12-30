@@ -1,6 +1,6 @@
 # MicaTune 项目手册
 
-> 文档基准日期：2026-12-30
+> 文档基准日期：2026-12-31
 > 适用版本：`0.1.0-rc.1`（RC 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
@@ -2914,7 +2914,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Debug/Release 的 App、Engine 与 EXE `ProductVersion` 均为 `0.1.0-rc.1`；预发布水印继续自动启用，输出包含 `Controls\WatermarkOverlay.xbf` 和 `MicaTune.ico`，`AboutPage.xbf` 已包含 RC.1 版本与阶段文案。
 - RC.1 自包含发布目录包含 560 文件 / 256,532,597 字节、11 个 XBF、`MicaTune.ico`，不含 PDB；App/Engine `ProductVersion` 均为 `0.1.0-rc.1`。
 - `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-rc.1-win-x64-portable.zip`：561 个 ZIP 条目、单顶层目录 `MicaTune-0.1.0-rc.1-win-x64`、101,977,951 字节；独立 SHA-256 与 `.sha256` 均为 `55882b043cf9c1eed2c48caeba1314aa9aaa4b896b3f53cdb3942ab36efd0337`。
-- 受跟踪的 `packaging/MicaTune.iss` 已同步为 `MyAppVersion=0.1.0-rc.1`、`PublishDir=publish\MicaTune-0.1.0-rc.1-win-x64` 和 `VersionInfoVersion=0.1.0.6`；每次打包前需复制该脚本到 `artifacts/InstallerProject/`。
+- 受跟踪的 `packaging/MicaTune.iss` 已同步为 `MyAppVersion=0.1.0-rc.1`、`PublishDir=publish\MicaTune-0.1.0-rc.1-win-x64` 和 `VersionInfoVersion=0.1.0.6`，并已由 Inno Setup 7.1.1 编译为 `MicaTune-Setup-0.1.0-rc.1-win-x64.exe`（69,869,655 字节）；每次打包前需复制该脚本到 `artifacts/InstallerProject/`。
 
 ---
 
@@ -4144,7 +4144,7 @@ Microsoft Windows App SDK / WinUI 等组件   → 各自原始许可证
 // SPDX-License-Identifier: Apache-2.0
 ```
 
-XAML、项目和 manifest 文件使用 XML 注释包裹相同两行文本。版权方统一为 `MRG0721`。
+XAML、项目和 manifest 文件使用 XML 注释包裹相同两行文本，`packaging/MicaTune.iss` 使用对应的分号注释文件头；版权方统一为 `MRG0721`。Inno Setup 编译器本身仍适用其独立许可证，不因 MicaTune 安装脚本采用 Apache-2.0 而改变。
 
 `NOTICE` 声明：
 
@@ -4269,6 +4269,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj` |
 | 验证 C++/WinRT WinUI 3 最小构建、XAML、绑定、异步事件、自包含发布与 UI Automation | `tests/MicaTune.WinUI.Validation/` |
 | 制作自包含便携 ZIP | `scripts/Package-Portable.ps1` |
+| 制作或更新 Inno Setup 安装器 | `packaging/MicaTune.iss` + `res/MicaTune.ico` + `THIRD-PARTY-NOTICES/Microsoft.WindowsAppSDK-2.7.2-license.txt` |
 
 ## 附录 B：维护检查清单
 
@@ -4313,9 +4314,13 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 稳定版本在 Debug 与 Release 构建中均不包含 `WatermarkOverlay` 类型与 XAML 编译产物，启动后不显示水印。
 - [ ] `/p:EnableWatermark=true|false` 能够覆盖基于版本的自动判断。
 - [ ] 关于页“在 Github 上查看”能打开默认浏览器访问项目仓库，且界面不显示 URL。
+- [ ] `res/MicaTune.ico` 同时应用于可执行文件、窗口/任务栏、自定义标题栏、关于页、快捷方式和安装器。
 - [ ] 便携 ZIP 包含完整自包含 .NET 运行时、README、项目许可和全部第三方声明。
+- [ ] 便携 ZIP 包含 `MicaTune.ico`。
 - [ ] 便携 ZIP 包含并可从解压目录加载 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`。
 - [ ] 便携 ZIP 不含 PDB、`MicaTuneData`、`cache`、`userdata` 或封面缓存，且 SHA-256 校验文件匹配。
+- [ ] 安装器从 `packaging/MicaTune.iss` 复制后编译，图标、注册项和版本元数据与当前源码一致。
+- [ ] 安装器“选择安装位置”页显示默认未勾选的 Windows App SDK 许可确认；许可链接可打开完整文本，未勾选时不能继续，且安装器不写入扩展名默认值或 `UserChoice`。
 
 ---
 
