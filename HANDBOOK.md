@@ -1,7 +1,7 @@
 # MicaTune 项目手册
 
 > 文档基准日期：2026-12-30
-> 适用版本：`0.1.0-beta.1`（Beta 测试阶段）
+> 适用版本：`0.1.0-beta.3`（Beta 测试阶段）
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -164,7 +164,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 ### 2.8 关于与开放源代码许可
 
 - 侧栏底部“设置”页提供“关于”和“外观”两个入口。
-- 关于页显示应用图标、名称、`版本 0.1.0-beta.1 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
+- 关于页显示应用图标、名称、`版本 0.1.0-beta.3 · Beta 测试阶段`、`Copyright 2026 MRG0721` 和 Apache-2.0 范围。
 - 关于页顶部提供返回设置按钮。
 - “开放源代码许可”入口打开应用内许可页。
 - “在 Github 上查看”入口使用系统默认浏览器打开 `https://github.com/MRG0721/MicaTune`，URL 不显示在界面上。
@@ -234,7 +234,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
 <RootNamespace>MicaTune</RootNamespace>
 <AssemblyName>MicaTune</AssemblyName>
-<Version>0.1.0-beta.1</Version>
+<Version>0.1.0-beta.3</Version>
 <InformationalVersion>$(Version)</InformationalVersion>
 <Platforms>x64</Platforms>
 <PlatformTarget>x64</PlatformTarget>
@@ -387,7 +387,7 @@ MicaTune/
 | `MicaTune.Engine.csproj` | 24 | 纯 C# `net11.0` x64 播放引擎类库 |
 | `IPlaybackBackend.cs` | 48 | 平台无关播放后端抽象 |
 | `PlaybackBackendState.cs` | 11 | 后端播放状态枚举 |
-| `PlaybackEngine.cs` | 705 | 队列、随机/循环、切歌、加载竞态、播放状态与后端协调 |
+| `PlaybackEngine.cs` | 714 | 队列、随机/循环、切歌、加载竞态、失败重试、播放状态与后端协调 |
 | `PlaybackSelectionResult.cs` | 13 | 曲目选择结果枚举 |
 | `RepeatMode.cs` | 11 | 引擎循环模式枚举 |
 | `TrackData.cs` | 13 | 引擎运行时曲目数据模型 |
@@ -467,7 +467,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
 | `MicaTune.App.Config.Tests` | 2 文件 / 800 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持与 ViewModel 职责组件检查 |
-| `MicaTune.Engine.Tests` | 4 文件 / 1174 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/定位/失败/结束处理测试 |
+| `MicaTune.Engine.Tests` | 4 文件 / 1231 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/失败重试/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
 生成目录 `bin/`、`obj/`、`.vs/`、`.dotnet-cli/` 和便携数据 `MicaTuneData/` 已在 `.gitignore` 中忽略。
@@ -932,7 +932,7 @@ PaneFooter：
 - 实现于 `src/MicaTune.App/Views/AboutPage.xaml(.cs)`，是独立 `UserControl`。
 - 作为设置子页，顶部提供返回设置按钮。
 - 72×72 应用图标。
-- MicaTune、产品说明、`0.1.0-beta.1` 信息版本和 Beta 测试阶段标识。
+- MicaTune、产品说明、`0.1.0-beta.3` 信息版本和 Beta 测试阶段标识。
 - 卡片显示 `Copyright 2026 MRG0721` 与“源代码的原创部分采用 Apache License 2.0 许可”。
 - `OpenSourceLicensesButton` 打开应用内许可页。
 - `ViewOnGithubButton` 位于许可入口下方，显示“在 Github 上查看”，点击后使用默认浏览器打开项目仓库，不在界面展示 URL。
@@ -1214,6 +1214,10 @@ _player = new MediaPlayer
    - 根据 `_pendingAutoplay` 决定是否播放。
 
 如果中间又选择了另一首，旧异步结果不再修改后端 Source，迟到的旧 `MediaOpened` 也会因源版本不匹配而被忽略。清空队列和释放引擎同样会使在途加载失效。
+
+- 当前曲目已经选定但 Source 未加载时，`TogglePlayPauseAsync` 先检查 `_isBusy`：
+  - 正在加载：只设置 `_pendingAutoplay=true`，等待当前加载打开后播放，不重复调用后端。
+  - 加载失败或打开前 `MediaFailed`：使用原 `_pendingSeek` 重新选择当前曲目并设置 `autoplay=true`，不自动跳到下一首，也不修改现有错误提示或播放状态文案。
 
 ### 9.3 播放状态
 
@@ -2215,7 +2219,7 @@ artifacts/
 5. 校验 `MicaTune.exe`、`MicaTune.dll`、`MicaTune.Engine.dll`、`MicaTune.Config.Native.dll`、`MicaTune.Storage.Native.dll`、核心运行时文件、`App.xbf`、`MainWindow.xbf`、`Controls\PlayerBar.xbf`、`Resources\ControlStyles.xbf`、`Views\AboutPage.xbf`、`Views\AppearancePage.xbf`、`Views\LibraryPage.xbf`、`Views\LicensesPage.xbf`、`Views\NowPlayingPage.xbf`、`Views\SettingsPage.xbf`、`MicaTune.pri`（预发布版还包含 `Controls\WatermarkOverlay.xbf`）、`includedFrameworks` 及对应版本的 .NET Runtime 许可证/第三方声明。
 6. 以单一顶层目录压缩 ZIP，并生成 LF 换行的 SHA-256 校验文件。
 
-`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.1` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
+`artifacts/` 已被 `.gitignore` 忽略，不提交到仓库。水印仍由 `Version` 自动决定：当前 `0.1.0-beta.3` 为预发布版本，构建/发布时自动包含水印；正式稳定版不包含。
 
 ---
 
@@ -2427,12 +2431,12 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
-- 当前 `0.1.0-beta.1` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 当前 `0.1.0-beta.3` 的 Debug x64 与 Release x64 构建均无警告通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
-- 版本条件验证：当前 `0.1.0-beta.1` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
+- 版本条件验证：当前 `0.1.0-beta.3` 在 Debug/Release 的 MSBuild 项中均包含 `Controls/WatermarkOverlay.xaml(.cs)` 且定义 `WATERMARK_ENABLED`。
 - 稳定版验证：MSBuild 评估 `/p:Version=0.1.0` 时，Debug/Release 均移除水印的 `Page`/`Compile` 项且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
-- 当前 `0.1.0-beta.1` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
+- 当前 `0.1.0-beta.3` 的 Debug 与 Release 构建后，两个输出程序集均包含 `WatermarkOverlay`/`MicaTune.Controls` 符号，输出目录均包含 `Controls\WatermarkOverlay.xbf`。
 - Release 可执行文件已通过空库和真实曲库两种启动验证。
 
 ### 18.2 音频播放
@@ -2809,6 +2813,23 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `MicaTune.Engine.Tests` 新增 14 项检查，覆盖新加载先完成而旧加载后完成、旧结果不得覆盖新 Source、迟到旧 `MediaOpened` 忽略、清空队列与释放取消在途加载；当前为 248 项。
 - Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 248）。
 - 本次修复不改变版本号、CFG schema、UI 布局或用户可见功能；未执行真实窗口 UI Automation 和便携打包。
+
+### 18.37 Beta.2 后续修复：加载失败后的播放重试
+
+- `TogglePlayPauseAsync` 区分“加载进行中”和“当前 Source 未加载且没有在途加载”；后者按播放时重新调用 `SelectTrackAsync(currentTrack, autoplay: true, _pendingSeek)`。
+- 修复 `SetSourceAsync` 抛出异常后播放按钮无反应，以及 `MediaFailed` 在 `MediaOpened` 之前发生时无法重试的问题。
+- 重试保留原待恢复位置；加载进行中再次按播放仍只设置待自动播放，不重复触发源加载。
+- 保持既有边界：不自动跳到下一首，不改变错误通知、播放状态文案、CFG schema 或 UI 布局。
+- `MicaTune.Engine.Tests` 新增 14 项检查，当前为 262 项；Debug x64 与 Release x64 完整解决方案无警告构建通过，五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 262）。
+- 该单独修复提交未修改版本号；随后按分发准备将版本同步到 `0.1.0-beta.3`。
+
+### 18.38 `v0.1.0-beta.3` 分发准备
+
+- 将 App 与 Engine 项目版本、关于页、README 和 HANDBOOK 的当前版本同步到 `0.1.0-beta.3`。
+- 该版本包含 `v0.1.0-beta.2` 的异步切歌 Source 竞态修复，以及后续的加载失败后播放重试修复；功能集、CFG schema、默认值、数据职责和 Beta 架构冻结边界保持不变。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 262）。
+- Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-beta.3`；预发布水印继续自动启用。
+- 本节记录版本与分发准备状态；便携包生成和最终校验结果在完成后另行记录。
 
 ---
 
@@ -3896,7 +3917,7 @@ volume_wheel_step_percent 5
 
 `0.1.0` 正式版的目标是把长期地基打稳：控制技术债，明确数据、状态、UI 与原生模块边界，并为后续增量更新保留清晰扩展点；功能数量不是这一版本的验收重点。
 
-当前 `0.1.0-beta.1` 是 Beta 起始快照：功能、数据契约和架构边界冻结，后续 Beta 迭代只做缺陷修复、稳定性和低风险优化。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
+当前阶段为 `0.1.0-beta.3`。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；后续 Beta 迭代只做缺陷修复、稳定性和低风险优化。0.1.0 Beta 阶段不启动 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移。
 
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 

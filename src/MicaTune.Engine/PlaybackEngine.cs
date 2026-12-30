@@ -241,16 +241,25 @@ public sealed class PlaybackEngine : IDisposable
             return;
         }
 
-        if (_currentTrack is null)
+        var currentTrack = _currentTrack;
+        if (currentTrack is null)
         {
             await SelectTrackAsync(_tracks[0], autoplay: true, TimeSpan.Zero);
             return;
         }
 
-        if (!string.Equals(_sourceTrackId, _currentTrack.Id, StringComparison.Ordinal))
+        if (!string.Equals(_sourceTrackId, currentTrack.Id, StringComparison.Ordinal))
         {
-            _pendingAutoplay = true;
-            StateChanged?.Invoke();
+            if (_isBusy)
+            {
+                _pendingAutoplay = true;
+                StateChanged?.Invoke();
+            }
+            else
+            {
+                await SelectTrackAsync(currentTrack, autoplay: true, _pendingSeek);
+            }
+
             return;
         }
 

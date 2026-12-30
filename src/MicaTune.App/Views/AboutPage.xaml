@@ -72,7 +72,7 @@
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="版本 0.1.0-beta.1 · Beta 测试阶段" />
+                        Text="版本 0.1.0-beta.3 · Beta 测试阶段" />
                 </StackPanel>
 
                 <Border

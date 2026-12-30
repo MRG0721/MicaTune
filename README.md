@@ -2,13 +2,13 @@
 
 一个使用 WinUI 3 / C# 前端与 C++20 配置/存储原生模块实现的 Windows 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
 
-当前版本：`0.1.0-beta.1`（Beta 测试阶段）。
+当前版本：`0.1.0-beta.3`（Beta 测试阶段）。
 
 ## 当前功能
 
 比较简陋，没什么高级功能，目前只有基础功能。
-（就是最基本的播放器功能，0.1.0-beta.1 是 Beta 起始快照，功能已经冻结...）
-0.1.0-beta.1 是进入 Beta 阶段的起始快照，功能集与 `0.1.0-alpha.15` 保持一致。后续 Beta 迭代只修复缺陷、改进稳定性并进行低风险优化，不新增功能，也不在 `0.1.0` 的 Beta 阶段启动 C++ AppCore 或播放引擎迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
+（就是最基本的播放器功能，0.1.0-beta.3 是 Beta 稳定化版本，功能已经冻结...）
+0.1.0-beta.3 延续 Beta 起始快照的功能集，并包含异步切歌 Source 竞态修复和加载失败后的播放重试。当前 Beta 迭代仍只修复缺陷、改进稳定性并进行低风险优化，不新增功能，也不在 `0.1.0` 的 Beta 阶段启动 C++ AppCore 或播放引擎迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
 
 使用的是 MediaPlayer，实际解码仍由本机 Windows 媒体组件决定。当前只按 [Microsoft Learn《Supported codecs》](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs) 中 Windows 随附音频格式表硬性放行 `.mp3`、`.flac`、`.wav`、`.m4a` 和 `.aac`，不探测设备额外安装的编解码器，也不按设备能力动态放行其他格式。
 

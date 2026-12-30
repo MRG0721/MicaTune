@@ -299,13 +299,70 @@ internal static class Program
         };
         failingEngine.StateChanged += () => failureStateChanges++;
 
-        var failedResult = await failingEngine.SelectTrackAsync(first, autoplay: true, TimeSpan.Zero);
+        var failedResult = await failingEngine.SelectTrackAsync(
+            first,
+            autoplay: true,
+            TimeSpan.FromSeconds(3));
         Check(failedResult == PlaybackSelectionResult.LoadFailed, "source exception reports load failed");
         Check(!failingEngine.IsBusy, "load failure clears busy state");
         Check(failedTrack == first, "load failure reports track");
         Check(ReferenceEquals(observedFailure, failure), "load failure reports exception");
         Check(failureStateChanges > 0, "load failure raises state change");
         Check(failingBackend.SetSourceCalls.Count == 1, "load failure calls backend once");
+
+        failingBackend.SetSourceException = null;
+        await failingEngine.TogglePlayPauseAsync();
+        Check(
+            failingBackend.SetSourceCalls.Count == 2,
+            "toggle after load failure reloads current source");
+        Check(
+            failingEngine.IsBusy,
+            "toggle after load failure marks retry as busy");
+        Check(
+            failingEngine.CurrentTrack == first,
+            "toggle after load failure keeps current track");
+        Check(
+            failingBackend.PlayCalls == 0,
+            "retry waits for media open before autoplay");
+
+        failingBackend.RaiseMediaOpened();
+        Check(
+            failingEngine.Position == TimeSpan.FromSeconds(3),
+            "retry preserves pending start position");
+        Check(
+            failingBackend.PlayCalls == 1,
+            "retry autoplays after media open");
+        Check(
+            failingEngine.IsPlaying,
+            "retry reports playing after media open");
+
+        var preOpenFailureBackend = new FakePlaybackBackend
+        {
+            Duration = TimeSpan.FromSeconds(10)
+        };
+        using var preOpenFailureEngine = CreateEngine(preOpenFailureBackend);
+        preOpenFailureEngine.SetQueue([first]);
+        Check(
+            await preOpenFailureEngine.SelectTrackAsync(first, true, TimeSpan.Zero)
+                == PlaybackSelectionResult.LoadStarted,
+            "pre-open failure fixture starts loading");
+        Check(preOpenFailureEngine.IsBusy, "pre-open failure fixture is busy");
+
+        preOpenFailureBackend.RaiseMediaFailed("open failed");
+        Check(!preOpenFailureEngine.IsBusy, "pre-open media failure clears busy state");
+
+        await preOpenFailureEngine.TogglePlayPauseAsync();
+        Check(
+            preOpenFailureBackend.SetSourceCalls.Count == 2,
+            "toggle after pre-open media failure reloads current source");
+        Check(preOpenFailureEngine.IsBusy, "pre-open failure retry becomes busy");
+        Check(
+            preOpenFailureBackend.PlayCalls == 0,
+            "pre-open failure retry waits for media open");
+        preOpenFailureBackend.RaiseMediaOpened();
+        Check(
+            preOpenFailureBackend.PlayCalls == 1 && preOpenFailureEngine.IsPlaying,
+            "pre-open failure retry autoplays after media open");
 
         var raceFailureBackend = new FakePlaybackBackend
         {
