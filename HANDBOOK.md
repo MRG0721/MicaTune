@@ -2794,7 +2794,10 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 122 / 234）。
 - Debug/Release 的 App 与 Engine `ProductVersion` 均为 `0.1.0-beta.1`；预发布水印资源保持启用。
 - 隔离环境 UI Automation 确认关于页运行时显示 `版本 0.1.0-beta.1 · Beta 测试阶段`。
-- 该快照不生成便携包；后续 Beta 迭代以缺陷修复、低风险优化和稳定性验证为主。
+- `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-beta.1-win-x64-portable.zip`：发布目录 559 文件 / 255,221,472 字节（约 243.4 MiB）；ZIP 559 文件条目 / 98,553,794 字节（约 93.99 MiB）；SHA-256 为 `473d29505b3cc80ad52d3ac350aedebb0cdf3142691914c8fab43680d9151d2a`。
+- 便携包校验确认 XBF/PRI、两个原生 DLL、自包含运行时、项目许可与 14 份第三方声明齐全；无 PDB、`MicaTuneData`、`cache` 或 `userdata`；第三方声明哈希全部匹配；自编原生 DLL 无动态 VC++/UCRT 依赖。
+- 解压后的 beta.1 便携包可正常启动，并在干净安装的 Windows 10 22H2 Home 上正常启动。
+- 后续 Beta 迭代以缺陷修复、低风险优化和稳定性验证为主。
 
 ---
 
@@ -2867,8 +2870,8 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
-- 依赖本机 .NET 运行时与 WebView2Loader 等传递产物；虽然不使用 WebView，但 Windows App SDK 依赖仍存在。
-- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；历史 alpha.9 临时便携包曾完成 ZIP 校验、解压启动和从解压目录加载两个原生 DLL 的实机验证。当前 alpha.12 便携包已重新生成并通过相同验证，详见 18.28。
+- 普通框架依赖构建需要本机 .NET 11 Runtime；自包含便携包已内置 .NET 11 Runtime 和 Windows App SDK Runtime。虽然不使用 WebView，Windows App SDK 仍会携带传递产物 WebView2Loader.dll。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；当前最新已验证便携包为 beta.1，历史 alpha.12 验证见 18.28。
 
 ---
 
