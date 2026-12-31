@@ -58,16 +58,12 @@
                         Style="{StaticResource TitleTextBlockStyle}"
                         Text="MicaTune" />
                     <TextBlock
-                        HorizontalAlignment="Center"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="本地音频播放器" />
-                    <TextBlock
                         x:Name="AboutVersionText"
                         Margin="0,4,0,0"
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="版本 0.1.0-rc.2 · RC 测试阶段" />
+                        Text="Version 0.1.0" />
                 </StackPanel>
 
                 <Border

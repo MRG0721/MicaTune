@@ -5,12 +5,12 @@
 ; artifacts\InstallerProject\MicaTune.iss and run ISCC from that directory.
 
 #define MyAppName "MicaTune"
-#define MyAppVersion "0.1.0-rc.2"
+#define MyAppVersion "0.1.0"
 #define MyAppPublisher "MRG0721"
 #define MyAppExeName "MicaTune.exe"
 #define MyAppId "D7C39F12-8B61-4B43-AE21-2E9C6F35B810"
 
-#define PublishDir "publish\MicaTune-0.1.0-rc.2-win-x64"
+#define PublishDir "publish\MicaTune-0.1.0-win-x64"
 #define InstallerLicenseFile "..\..\THIRD-PARTY-NOTICES\Microsoft.WindowsAppSDK-2.7.2-license.txt"
 
 #if !FileExists(PublishDir + "\MicaTune.exe")
@@ -69,8 +69,8 @@ Uninstallable=yes
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
-; Installer file metadata. Prerelease revisions increase monotonically across series.
-VersionInfoVersion=0.1.0.7
+; Installer file metadata. Numeric revisions increase monotonically across releases.
+VersionInfoVersion=0.1.0.8
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright=Copyright 2026 MRG0721
 VersionInfoDescription={#MyAppName} Setup

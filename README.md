@@ -2,12 +2,12 @@
 
 一个使用 WinUI 3 / C# 前端与 C++20 配置/存储原生模块实现的 Windows 本地音频播放器，目的是尽可能融入到 Fluent Design 2 里，就像系统组件一样自然。
 
-当前版本：`0.1.0-rc.2`（RC 测试阶段）。
+当前版本：`0.1.0`（正式版）。
 
 ## 当前功能
 
-目前功能尚不完善，现已冻结功能更新，该状态将维持至 0.1.0 正式版本发布，包括但不限于歌单、歌词等高级功能将在后续版本陆续加入。
-0.1.0-rc.2 是 RC.1 之后的候选发布版本，补充安装器覆盖安装时仅在注册表值缺失或内容变化时写入的优化。RC 阶段继续保持功能、CFG schema、默认值、播放规则和架构迁移冻结，只做缺陷修复、稳定性、低风险优化与内部整理；不会在 `0.1.0` 阶段启动 C++ AppCore 或播放引擎迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
+目前功能尚不完善，0.1.0 正式版继续冻结新功能与现有数据契约；歌单、歌词等高级功能将在后续版本陆续加入。
+0.1.0 是 MicaTune 的首个正式稳定版本，在 RC.2 基础上纳入安装器覆盖安装注册表条件写入优化。功能集、CFG schema、默认值、播放规则和既有外部行为从本版本起作为后续版本的兼容基线；本版本不包含 C++ AppCore、播放引擎或 C++/WinRT UI 迁移。当前运行数据采用带 `version` 头的 CFG；旧版根目录布局、旧 JSON 和旧 schema 文件均不会被读取。
 
 使用的是 MediaPlayer，实际解码仍由本机 Windows 媒体组件决定。当前只按 [Microsoft Learn《Supported codecs》](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs) 中 Windows 随附音频格式表硬性放行 `.mp3`、`.flac`、`.wav`、`.m4a` 和 `.aac`，不探测设备额外安装的编解码器，也不按设备能力动态放行其他格式。
 
