@@ -5,12 +5,12 @@
 ; artifacts\InstallerProject\MicaTune.iss and run ISCC from that directory.
 
 #define MyAppName "MicaTune"
-#define MyAppVersion "0.1.0-rc.1"
+#define MyAppVersion "0.1.0-rc.2"
 #define MyAppPublisher "MRG0721"
 #define MyAppExeName "MicaTune.exe"
 #define MyAppId "D7C39F12-8B61-4B43-AE21-2E9C6F35B810"
 
-#define PublishDir "publish\MicaTune-0.1.0-rc.1-win-x64"
+#define PublishDir "publish\MicaTune-0.1.0-rc.2-win-x64"
 #define InstallerLicenseFile "..\..\THIRD-PARTY-NOTICES\Microsoft.WindowsAppSDK-2.7.2-license.txt"
 
 #if !FileExists(PublishDir + "\MicaTune.exe")
@@ -70,7 +70,7 @@ UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 ; Installer file metadata. Prerelease revisions increase monotonically across series.
-VersionInfoVersion=0.1.0.6
+VersionInfoVersion=0.1.0.7
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright=Copyright 2026 MRG0721
 VersionInfoDescription={#MyAppName} Setup
@@ -105,43 +105,43 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Registry]
 ; Register stable, versionless ProgIDs and open commands.
-Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3"; ValueType: string; ValueName: ""; ValueData: "MicaTune MP3 Audio"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3"; ValueType: string; ValueName: ""; ValueData: "MicaTune MP3 Audio"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\Classes\MicaTune.mp3', '', 'MicaTune MP3 Audio')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\Classes\MicaTune.mp3\DefaultIcon', '')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.mp3\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: HklmOpenCommandValueNeedsWrite('Software\Classes\MicaTune.mp3\shell\open\command')
 
-Root: HKLM; Subkey: "Software\Classes\MicaTune.flac"; ValueType: string; ValueName: ""; ValueData: "MicaTune FLAC Audio"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\MicaTune.flac\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\Classes\MicaTune.flac\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\MicaTune.flac"; ValueType: string; ValueName: ""; ValueData: "MicaTune FLAC Audio"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\Classes\MicaTune.flac', '', 'MicaTune FLAC Audio')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.flac\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\Classes\MicaTune.flac\DefaultIcon', '')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.flac\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: HklmOpenCommandValueNeedsWrite('Software\Classes\MicaTune.flac\shell\open\command')
 
-Root: HKLM; Subkey: "Software\Classes\MicaTune.wav"; ValueType: string; ValueName: ""; ValueData: "MicaTune WAV Audio"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\MicaTune.wav\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\Classes\MicaTune.wav\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\MicaTune.wav"; ValueType: string; ValueName: ""; ValueData: "MicaTune WAV Audio"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\Classes\MicaTune.wav', '', 'MicaTune WAV Audio')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.wav\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\Classes\MicaTune.wav\DefaultIcon', '')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.wav\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: HklmOpenCommandValueNeedsWrite('Software\Classes\MicaTune.wav\shell\open\command')
 
-Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a"; ValueType: string; ValueName: ""; ValueData: "MicaTune M4A Audio"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a"; ValueType: string; ValueName: ""; ValueData: "MicaTune M4A Audio"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\Classes\MicaTune.m4a', '', 'MicaTune M4A Audio')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\Classes\MicaTune.m4a\DefaultIcon', '')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.m4a\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: HklmOpenCommandValueNeedsWrite('Software\Classes\MicaTune.m4a\shell\open\command')
 
-Root: HKLM; Subkey: "Software\Classes\MicaTune.aac"; ValueType: string; ValueName: ""; ValueData: "MicaTune AAC Audio"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\MicaTune.aac\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\Classes\MicaTune.aac\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\MicaTune.aac"; ValueType: string; ValueName: ""; ValueData: "MicaTune AAC Audio"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\Classes\MicaTune.aac', '', 'MicaTune AAC Audio')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.aac\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\Classes\MicaTune.aac\DefaultIcon', '')
+Root: HKLM; Subkey: "Software\Classes\MicaTune.aac\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: HklmOpenCommandValueNeedsWrite('Software\Classes\MicaTune.aac\shell\open\command')
 
 ; Add MicaTune to Open With without changing the user's default association.
-Root: HKLM; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.mp3"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.flac"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.wav"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.m4a"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.aac"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.mp3"; ValueData: ""; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\Classes\.mp3\OpenWithProgids', 'MicaTune.mp3', '')
+Root: HKLM; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.flac"; ValueData: ""; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\Classes\.flac\OpenWithProgids', 'MicaTune.flac', '')
+Root: HKLM; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.wav"; ValueData: ""; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\Classes\.wav\OpenWithProgids', 'MicaTune.wav', '')
+Root: HKLM; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.m4a"; ValueData: ""; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\Classes\.m4a\OpenWithProgids', 'MicaTune.m4a', '')
+Root: HKLM; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; ValueName: "MicaTune.aac"; ValueData: ""; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\Classes\.aac\OpenWithProgids', 'MicaTune.aac', '')
 
 ; Declare application capabilities for Windows Default Apps.
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Local audio player"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\{#MyAppExeName}"",0"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp3"; ValueData: "MicaTune.mp3"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flac"; ValueData: "MicaTune.flac"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wav"; ValueData: "MicaTune.wav"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4a"; ValueData: "MicaTune.m4a"
-Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".aac"; ValueData: "MicaTune.aac"
-Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "MicaTune"; ValueData: "Software\MicaTune\Capabilities"; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities', 'ApplicationName', '{#MyAppName}')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Local audio player"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities', 'ApplicationDescription', 'Local audio player')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\{#MyAppExeName}"",0"; Check: HklmIconPathValueNeedsWrite('Software\MicaTune\Capabilities', 'ApplicationIcon')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp3"; ValueData: "MicaTune.mp3"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities\FileAssociations', '.mp3', 'MicaTune.mp3')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flac"; ValueData: "MicaTune.flac"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities\FileAssociations', '.flac', 'MicaTune.flac')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wav"; ValueData: "MicaTune.wav"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities\FileAssociations', '.wav', 'MicaTune.wav')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4a"; ValueData: "MicaTune.m4a"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities\FileAssociations', '.m4a', 'MicaTune.m4a')
+Root: HKLM; Subkey: "Software\MicaTune\Capabilities\FileAssociations"; ValueType: string; ValueName: ".aac"; ValueData: "MicaTune.aac"; Check: HklmStringValueNeedsWrite('Software\MicaTune\Capabilities\FileAssociations', '.aac', 'MicaTune.aac')
+Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "MicaTune"; ValueData: "Software\MicaTune\Capabilities"; Flags: uninsdeletevalue; Check: HklmStringValueNeedsWrite('Software\RegisteredApplications', 'MicaTune', 'Software\MicaTune\Capabilities')
 
 [Icons]
 ; Start Menu shortcut.
@@ -161,6 +161,35 @@ Filename: "{win}\explorer.exe"; Parameters: "ms-settings:defaultapps"; Descripti
 var
   LicenseAgreementCheckBox: TNewCheckBox;
   LicenseAgreementLink: TNewLinkLabel;
+
+function HklmStringValueNeedsWrite(
+  const SubKeyName, ValueName, ExpectedValue: String): Boolean;
+var
+  CurrentValue: String;
+begin
+  Result :=
+    not RegQueryStringValue(
+      HKLM, SubKeyName, ValueName, CurrentValue) or
+    (CurrentValue <> ExpectedValue);
+end;
+
+function HklmIconPathValueNeedsWrite(
+  const SubKeyName, ValueName: String): Boolean;
+begin
+  Result := HklmStringValueNeedsWrite(
+    SubKeyName,
+    ValueName,
+    '"' + ExpandConstant('{app}\{#MyAppExeName}') + '",0');
+end;
+
+function HklmOpenCommandValueNeedsWrite(
+  const SubKeyName: String): Boolean;
+begin
+  Result := HklmStringValueNeedsWrite(
+    SubKeyName,
+    '',
+    '"' + ExpandConstant('{app}\{#MyAppExeName}') + '" "%1"');
+end;
 
 procedure ShowLicenseAgreement;
 var
