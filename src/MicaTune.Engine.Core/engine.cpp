@@ -137,10 +137,6 @@ bool IsValidDuration(PlaybackDuration duration) {
     return duration > zero_duration && duration != PlaybackDuration::max();
 }
 
-bool SameId(const TrackData& track, const std::optional<TrackData>& other) {
-    return other.has_value() && track.id == other->id;
-}
-
 } // namespace
 
 struct PlaybackEngine::Impl {
@@ -517,13 +513,13 @@ struct PlaybackEngine::Impl {
         _published_tracks =
             std::make_shared<const std::vector<TrackData>>(_tracks);
 
-        std::unordered_set<std::string> valid_ids;
+        std::unordered_set<TrackId> valid_ids;
         valid_ids.reserve(_tracks.size());
         for (const auto& track : _tracks) {
             valid_ids.insert(track.id);
         }
 
-        std::erase_if(_shuffle_history, [&valid_ids](const std::string& id) {
+        std::erase_if(_shuffle_history, [&valid_ids](const TrackId& id) {
             return !valid_ids.contains(id);
         });
 
@@ -961,7 +957,7 @@ struct PlaybackEngine::Impl {
         Emit(StateChangedEvent{});
     }
 
-    std::optional<std::string> GetAdjacentTrackId(int direction) {
+    std::optional<TrackId> GetAdjacentTrackId(int direction) {
         if (_tracks.empty()) {
             return std::nullopt;
         }
@@ -973,11 +969,11 @@ struct PlaybackEngine::Impl {
         return GetLinearTrackId(direction);
     }
 
-    std::optional<std::string> GetShuffleTrackId() {
+    std::optional<TrackId> GetShuffleTrackId() {
         if (_tracks.size() == 1) {
             return _repeat_mode == RepeatMode::Off
                 ? std::nullopt
-                : std::optional<std::string>{_tracks.front().id};
+                : std::optional<TrackId>{_tracks.front().id};
         }
 
         std::vector<const TrackData*> candidates;
@@ -1007,7 +1003,7 @@ struct PlaybackEngine::Impl {
         return candidates[_random->NextIndex(candidates.size())]->id;
     }
 
-    std::optional<std::string> GetLinearTrackId(int direction) const {
+    std::optional<TrackId> GetLinearTrackId(int direction) const {
         const auto current_index = !_current_track.has_value()
             ? 0
             : FindCurrentIndex();
@@ -1134,9 +1130,9 @@ struct PlaybackEngine::Impl {
     std::vector<TrackData> _tracks;
     std::shared_ptr<const std::vector<TrackData>> _published_tracks;
     std::optional<TrackData> _current_track;
-    std::optional<std::string> _pending_track_id;
-    std::optional<std::string> _source_track_id;
-    std::unordered_set<std::string> _shuffle_history;
+    std::optional<TrackId> _pending_track_id;
+    std::optional<TrackId> _source_track_id;
+    std::unordered_set<TrackId> _shuffle_history;
 
     std::uint64_t _load_version = 0;
     double _volume = 0.8;

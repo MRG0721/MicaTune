@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <type_traits>
 #include <utility>
@@ -55,14 +56,25 @@ Playback::PlaybackDuration Milliseconds(std::int64_t value) {
         std::chrono::milliseconds(value));
 }
 
-TrackData Track(const std::string& id) {
+std::uint64_t TestId(std::string_view value) {
+    if (value.size() == 1 && value[0] >= 'A' && value[0] <= 'Z') {
+        return static_cast<std::uint64_t>(value[0] - 'A' + 1);
+    }
+
+    return 0;
+}
+
+TrackData Track(const std::string& label) {
+    const auto id = TestId(label);
+    const auto file_name = label + ".wav";
+    const auto file_path = "C:\\Music\\" + file_name;
     return TrackData{
-        id,
-        "0",
-        id + ".wav",
-        "C:\\Music\\" + id + ".wav",
-        "Track " + id,
-        id + ".wav",
+        Playback::TrackId{id},
+        Playback::RootId{0},
+        Playback::RelativePath{file_name},
+        Playback::FilePath{file_path},
+        "Track " + label,
+        file_name,
         ".WAV"};
 }
 
@@ -164,11 +176,13 @@ Playback::PlaybackSelectionResult SelectAndOpen(
     return result;
 }
 
-std::string CurrentId(const Fixture& fixture) {
+std::optional<Playback::TrackId> CurrentId(const Fixture& fixture) {
     const auto snapshot = fixture.Engine->Snapshot();
-    return snapshot->current_track.has_value()
-        ? snapshot->current_track->id
-        : std::string{};
+    std::optional<Playback::TrackId> current;
+    if (snapshot->current_track.has_value()) {
+        current = snapshot->current_track->id;
+    }
+    return current;
 }
 
 bool IsPlaying(const Fixture& fixture) {
@@ -228,7 +242,7 @@ void TestQueueAndEmptyOperations() {
     CHECK(CurrentId(fixture) == first.id,
         "next without current uses queue head");
     CHECK(backend.SetSourceCalls
-            == std::vector<std::string>{first.file_path},
+            == std::vector<Playback::FilePath>{first.file_path},
         "next loads first source");
 
     Run(fixture, engine.ClearQueue());
@@ -264,7 +278,7 @@ void TestSelectionOpenReopenAndPendingSeek() {
     CHECK(CurrentId(fixture) == first.id,
         "play all selects queue head");
     CHECK(raw_backend.SetSourceCalls
-            == std::vector<std::string>{first.file_path},
+            == std::vector<Playback::FilePath>{first.file_path},
         "play all loads first path");
     CHECK(raw_backend.PauseCalls == 1,
         "new selection pauses backend");

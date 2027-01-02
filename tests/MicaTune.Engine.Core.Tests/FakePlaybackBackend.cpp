@@ -193,7 +193,7 @@ void FakePlaybackBackend::SetPlaybackState(
 }
 
 bool FakePlaybackBackend::TryApplySource(
-    const std::string& file_path,
+    const FilePath& file_path,
     std::uint64_t source_version) {
     if (source_version != _latest_source_version) {
         return false;

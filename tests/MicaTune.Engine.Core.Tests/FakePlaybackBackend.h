@@ -22,6 +22,7 @@ public:
     using BackendEvent = micatune::playback::BackendEvent;
     using SourceLoadResult = micatune::playback::SourceLoadResult;
     using TrackData = micatune::playback::TrackData;
+    using FilePath = micatune::playback::FilePath;
 
     void SetEventCallback(EventCallback callback) override;
     SourceLoadResult LoadSource(
@@ -54,7 +55,7 @@ public:
     void RequestNext();
     void RequestPrevious();
 
-    std::vector<std::string> SetSourceCalls;
+    std::vector<FilePath> SetSourceCalls;
     std::vector<std::uint64_t> SetSourceVersions;
     std::vector<PlaybackDuration> PositionRequests;
     std::vector<TrackData> MetadataUpdates;
@@ -66,7 +67,7 @@ public:
     std::optional<std::string> LoadFailure;
     bool HoldSetSource = false;
     bool TrySetPositionSucceeds = true;
-    std::optional<std::string> CurrentSourcePath;
+    std::optional<FilePath> CurrentSourcePath;
     std::uint64_t ActiveSourceVersion = 0;
     PlaybackDuration Duration{};
     double Volume = 0.0;
@@ -78,13 +79,13 @@ public:
 
 private:
     struct PendingSourceRequest {
-        std::string file_path;
+        FilePath file_path;
         std::uint64_t source_version = 0;
     };
 
     void SetPlaybackState(PlaybackBackendState state);
     bool TryApplySource(
-        const std::string& file_path,
+        const FilePath& file_path,
         std::uint64_t source_version);
 
     EventCallback _event_callback;
