@@ -2247,7 +2247,7 @@ Copy-Item '.\packaging\MicaTune.iss' '.\artifacts\InstallerProject\MicaTune.iss'
 ```
 
 - 打包源目录固定为 `artifacts/InstallerProject/publish/MicaTune-<Version>-win-x64`；每次打包前必须重新执行当前版本的自包含发布并复制 `README.md`，避免安装器携带旧二进制。
-- 当前手工工程已配置为 `0.1.0`，`PublishDir` 指向 `publish\MicaTune-0.1.0-win-x64`，数值文件版本映射为 `0.1.0.8`（从 RC.2 的 `0.1.0.7` 继续单调递增）。当前最新已生成安装器仍为 `MicaTune-Setup-0.1.0-rc.2-win-x64.exe`（69,845,943 字节，产品版本 `0.1.0-rc.2`）；正式版安装器尚未生成。
+- `packaging/MicaTune.iss` 已配置为 `MyAppVersion=0.1.0`、`PublishDir=publish\MicaTune-0.1.0-win-x64` 和 `VersionInfoVersion=0.1.0.8`（从 RC.2 的 `0.1.0.7` 继续单调递增），并由 Inno Setup 7.1.1 生成正式版安装器 `MicaTune-Setup-0.1.0-win-x64.exe`（69,875,037 字节，产品版本 `0.1.0`，数值文件版本 `0.1.0.8`）。
 - 安装要求 Windows 10 2004（`10.0.19041`）或更高版本和 x64；默认安装到 Program Files，要求管理员权限，安装完成页提供启动 MicaTune 或打开 `ms-settings:defaultapps` 的选项。
 - 安装器注册 5 个 ProgID、扩展名 `OpenWithProgids`、`Capabilities` 和 `RegisteredApplications`；不写入扩展名默认值，不覆盖用户现有默认应用。卸载清理本应用注册项，但保留 `%LocalAppData%\MicaTune` 用户数据。
 - 覆盖安装时，安装器在写入每条注册表字符串前查询当前 HKLM 值；值已存在且完全一致时跳过，缺失或不同时才写入。`DefaultIcon`、打开命令和 `Capabilities\ApplicationIcon` 使用带引号的 `{app}` 路径做同样比较；卸载清理标记保持不变。
@@ -2932,15 +2932,16 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-rc.2-win-x64-portable.zip`：561 个 ZIP 条目、单顶层目录 `MicaTune-0.1.0-rc.2-win-x64`、101,977,985 字节；独立 SHA-256 与 `.sha256` 均为 `dd5adc530ae7a364eedb6ed3ebd53c45817be80fd052a6c0d7e3dc18918a4a60`。
 - 受跟踪的 `packaging/MicaTune.iss` 已同步为 `MyAppVersion=0.1.0-rc.2`、`PublishDir=publish\MicaTune-0.1.0-rc.2-win-x64` 和 `VersionInfoVersion=0.1.0.7`，并由 Inno Setup 7.1.1 编译为 `MicaTune-Setup-0.1.0-rc.2-win-x64.exe`（69,845,943 字节）；安装器 `ProductVersion` 为 `0.1.0-rc.2`，数值文件版本为 `0.1.0.7`。
 
-### 18.46 `v0.1.0` 正式版准备
+### 18.46 `v0.1.0` 正式版发布
 
 - 将 App/Engine 项目版本、关于页、README 和 HANDBOOK 同步到 `0.1.0`；关于页静态与运行时均显示 `Version 0.1.0`，名称下不显示产品说明，不再附加阶段文案。
 - 在 RC.2 基础上保留覆盖安装注册表条件写入优化，不新增功能或数据行为；`0.1.0` 正式构建确立后续版本的兼容基线。
 - Debug/Release 完整解决方案无警告构建通过；五套测试在两种配置下全部通过（151 / 65 / 39 / 136 / 262）。
 - App、Engine 与 EXE `ProductVersion` 均为 `0.1.0`；测试水印已从构建项、程序集和输出目录移除，`AboutPage.xbf` 包含 `Version 0.1.0`，不含产品说明或阶段后缀。
-- 临时自包含发布确认 `MicaTune.ico` 存在、不含 PDB 和水印，App/Engine `ProductVersion` 均为 `0.1.0`。
-- 受跟踪的 `packaging/MicaTune.iss` 已同步为 `MyAppVersion=0.1.0`、`PublishDir=publish\MicaTune-0.1.0-win-x64` 和 `VersionInfoVersion=0.1.0.8`，并通过 Inno Setup 7.1.1 临时编译；临时安装器 `ProductVersion` 为 `0.1.0`，数值文件版本为 `0.1.0.8`。
-- 正式版便携 ZIP 与安装器尚未生成。
+- 自包含发布目录 `MicaTune-0.1.0-win-x64` 包含 559 文件 / 256,528,419 字节、10 个 XBF、`MicaTune.ico`，不含 PDB 和水印；App/Engine/EXE `ProductVersion` 均为 `0.1.0`。
+- `scripts/Package-Portable.ps1` 生成 `MicaTune-0.1.0-win-x64-portable.zip`（101,970,162 字节），SHA-256 为 `fa89fb137cc6cbdfd24232f05be383d568a28db7499694747ea57ddc1f54183f`；独立校验与 `.sha256` 一致，ZIP 不含 PDB 或水印。
+- 受跟踪的 `packaging/MicaTune.iss` 配置为 `MyAppVersion=0.1.0`、`PublishDir=publish\MicaTune-0.1.0-win-x64` 和 `VersionInfoVersion=0.1.0.8`，并由 Inno Setup 7.1.1 编译为 `MicaTune-Setup-0.1.0-win-x64.exe`（69,875,037 字节）；安装器 `ProductVersion` 为 `0.1.0`，数值文件版本为 `0.1.0.8`。
+- `v0.1.0` 标签已推送，GitHub Release 已于 2027-01-01 00:00 发布。
 
 ---
 
@@ -3013,7 +3014,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 只发布 x64。
 - 非 MSIX 应用，不具备包身份。
 - 普通框架依赖构建需要本机 .NET 11 Runtime；自包含便携包已内置 .NET 11 Runtime 和 Windows App SDK Runtime。虽然不使用 WebView，Windows App SDK 仍会携带传递产物 WebView2Loader.dll。
-- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；最新已发布分发包为 RC.2 便携 ZIP 与 Inno Setup 安装器，`0.1.0` 正式版分发包尚未生成，历史 alpha.12 验证见 18.28。
+- 便携发布脚本已把 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll` 加入必需路径，App 构建/发布目标会复制两个 DLL；最新已发布分发包为 `0.1.0` 正式版便携 ZIP 与 Inno Setup 安装器，历史 alpha.12 验证见 18.28。
 
 ---
 
