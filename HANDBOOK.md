@@ -1,7 +1,8 @@
 # MicaTune 项目手册
 
-> 文档基准日期：2026-12-31
-> 适用版本：`0.1.0`（正式版）
+> 文档基准日期：2027-01-02
+> 当前已发布运行版本：`0.1.0`（正式版）
+> 当前迁移目标：`0.2.0-alpha.1`
 
 本文档是 MicaTune 的全量工程手册，记录当前代码的真实行为、架构、数据格式、构建方式、设计决策、验证记录、已知限制和维护方法。`README.md` 是快速入口，本手册是项目的事实基线。
 
@@ -197,7 +198,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 | 项目 | 值 |
 |---|---|
-| 语言 | C# `LangVersion=latest`；C++20 原生配置与存储模块 |
+| 语言 | C# `LangVersion=latest`；C++20 原生配置、存储与播放引擎核心 |
 | C++ 运行库 | MSVC 静态 C/C++ 运行库；Debug `/MTd`，Release `/MT` |
 | UI | WinUI 3 / XAML |
 | 目标框架 | `net11.0-windows10.0.26100.0` |
@@ -210,7 +211,8 @@ AlbumTitle: 文件扩展名，例如 FLAC
 | Windows SDK Build Tools | `10.0.28000.3231` |
 | MSIX 工具 | 关闭，`EnableMsixTooling=false` |
 | 音频引擎 | `Windows.Media.Playback.MediaPlayer` |
-| 独立播放引擎 | `MicaTune.Engine`，纯 C# `net11.0` 类库 |
+| 当前运行播放引擎 | `MicaTune.Engine`，纯 C# `net11.0` 类库 |
+| C++ 播放引擎迁移核心 | `MicaTune.Engine.Core`，纯 C++20 静态库；第一阶段尚未接入当前 C# 运行链路 |
 | 原生持久化核心 | `MicaTune.Config.Core`（静态库、C++20 module）、`MicaTune.Config.Native`（C ABI DLL）、`MicaTune.Storage.Native`（事务 I/O DLL） |
 | 状态存储 | 命令式 CFG，经 C++20 `MicaTune.Config.Core`/`MicaTune.Config.Native` 解析与序列化，由 `MicaTune.Storage.Native` 事务读写；`autoexec.cfg`/`playback-states.cfg` 为 v1，`library.cfg` 为 v2；旧结构化 JSON 与旧 schema 不读取、不迁移 |
 | 封面读取 | Windows 音乐缩略图接口 |
@@ -270,7 +272,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 67 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
+当前包含 67 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 4 个 C++20 项目、6 套自动化测试程序（4 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -293,6 +295,7 @@ MicaTune/
 │  ├─ MicaTune.App.Config.Tests/
 │  ├─ MicaTune.Config.Tests/
 │  ├─ MicaTune.Config.Native.Tests/
+│  ├─ MicaTune.Engine.Core.Tests/
 │  ├─ MicaTune.Engine.Tests/
 │  ├─ MicaTune.Storage.Tests/
 │  └─ MicaTune.WinUI.Validation/
@@ -382,6 +385,17 @@ MicaTune/
    │  ├─ MicaTune.Storage.Native.cpp
    │  └─ include/
    │     └─ MicaTune.Storage.Native.h
+   ├─ MicaTune.Engine.Core/
+   │  ├─ MicaTune.Engine.Core.vcxproj
+   │  ├─ engine.cpp
+   │  ├─ executor.cpp
+   │  └─ include/
+   │     └─ micatune/
+   │        └─ playback/
+   │           ├─ types.h
+   │           ├─ backend.h
+   │           ├─ executor.h
+   │           └─ engine.h
    └─ MicaTune.Engine/
       ├─ MicaTune.Engine.csproj
       ├─ IPlaybackBackend.cs
@@ -478,9 +492,11 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Core` | 2 文件 / 1227 行 | C++20 模块接口、共享类型、Lexer、Parser、Serializer |
 | `MicaTune.Config.Native` | 3 文件 / 884 行 | Config C ABI、解析结果访问、文档构造与序列化桥接 |
 | `MicaTune.Storage.Native` | 3 文件 / 839 行 | Windows 完整快照读取、临时文件、刷盘与原子替换 |
+| `MicaTune.Engine.Core` | 7 文件 / 1719 行 | 纯 C++20 多线程安全播放 actor、命令邮箱、不可变快照、执行器与抽象后端契约 |
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
+| `MicaTune.Engine.Core.Tests` | 6 文件 / 1903 行 | C++20 播放核心、确定性手动执行器、假后端、多线程并发、跨线程事件与邮箱合并测试 |
 | `MicaTune.App.Config.Tests` | 2 文件 / 974 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、根目录包含、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件、文件激活解析与音量字形映射检查 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1231 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/失败重试/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
@@ -1963,6 +1979,15 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 
 ### 15.2 `PlaybackEngine`、`PlaybackCoordinator` 与 `PlaybackService`
 
+`micatune::playback::PlaybackEngine`（C++20，`src/MicaTune.Engine.Core/`）：
+
+- 以 Pimpl 门面承载线程安全命令邮箱；UI、缓存和后台线程可并发提交命令或后端事件，状态机只在注入的执行器上串行写入。
+- 默认 `SerialPlaybackExecutor` 使用专用播放控制线程；测试可注入 `ManualPlaybackExecutor` 获得确定性顺序。`Flush` 用于建立跨线程完成屏障。
+- 命令通过 `std::future` 返回结果但不阻塞发送线程；状态通过不可变 `PlaybackSnapshot` 原子发布；事件回调在播放控制执行域触发，UI 适配层负责再投递到 UI 线程。
+- 相邻 `PositionChangedEvent`/`DurationChangedEvent` 在邮箱尾部合并为最新值；命令保持 FIFO，关停会排空已接收工作并 join 执行器。
+- `IPlaybackBackend` 只定义纯 C++ 后端契约和 `BackendEvent`，不包含 WinRT、WinUI 或 `MediaPlayer` 类型；媒体打开/失败事件携带单调源版本，过期事件被忽略。
+- 当前已覆盖原 C# 引擎的核心行为，并直接落实单曲随机队尾边界与选择后立即发出 `StateSaveRequested`。它仍是迁移候选实现，尚未接入 App；当前运行的权威实现仍是 C# `PlaybackEngine`。
+
 `MicaTune.Engine.PlaybackEngine`（纯 C#，`src/MicaTune.Engine/PlaybackEngine.cs`）：
 
 - 持有完整播放队列、当前 `TrackData`、随机历史和重复模式。
@@ -1984,7 +2009,7 @@ track 0 0 1 "Artist\Album\second.flac" "second"
 - 把播放操作委托给引擎，并按既有规则保存播放状态与完整用户偏好。
 - 订阅引擎事件，保留节流落盘和错误转发语义；向 `PlayerViewModel` 暴露状态变化、曲目打开、时长更新和失败事件。
 
-该边界用于把播放规则、平台后端和 UI 协调分开。长期 0.x 路线包含以 C++20 重写 `MicaTune.Engine`，但不代表这是 alpha.14 后的既定下一步；当前 `IPlaybackBackend` 与引擎事件/命令语义是未来迁移时需要保持或显式迁移的行为基线，而不是要求原样复制的最终 C ABI。
+该边界用于把播放规则、平台后端和 UI 协调分开。C++20 核心与 270 项假后端/多线程测试已作为迁移预研落地；在 C++ AppCore、前端和 Windows 媒体后端完成并一次性切换前，C# 引擎继续是 App 的权威实现。
 
 ### 15.3 `LibraryService`
 
@@ -2145,12 +2170,13 @@ Release：
   /restore /m /p:Configuration=Release /p:Platform=x64 /p:NuGetAudit=false /v:minimal
 ```
 
-原生 C++20 项目、三套原生契约测试、两套托管测试和 C++/WinRT WinUI 3 最小验证工程已纳入 `MicaTune.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
+原生 C++20 项目、四套原生测试、两套托管测试和 C++/WinRT WinUI 3 最小验证工程已纳入 `MicaTune.sln`，上面的 Release 命令会一并构建 `Config.Core`、`Config.Native`、`Storage.Native`、`Engine.Core` 和 `tests/`；Debug 全量构建使用同一命令并将配置改为 `Debug`。运行测试：
 
 ```powershell
 & '.\tests\MicaTune.Config.Tests\bin\x64\Debug\MicaTune.Config.Tests.exe'
 & '.\tests\MicaTune.Config.Native.Tests\bin\x64\Debug\MicaTune.Config.Native.Tests.exe'
 & '.\tests\MicaTune.Storage.Tests\bin\x64\Debug\MicaTune.Storage.Tests.exe'
+& '.\tests\MicaTune.Engine.Core.Tests\bin\x64\Debug\MicaTune.Engine.Core.Tests.exe'
 & '.\tests\MicaTune.App.Config.Tests\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\MicaTune.App.Config.Tests.exe'
 & '.\tests\MicaTune.Engine.Tests\bin\x64\Debug\net11.0\MicaTune.Engine.Tests.exe'
 ```
@@ -2187,7 +2213,7 @@ MicaTune.exe
 
 - 普通 Debug/Release 输出因为 `WindowsAppSDKSelfContained=true`，目录文件较多，但仍依赖本机 .NET 11 Runtime。
 - 包含大量 Windows App SDK/WinUI/DirectML/本地化资源。
-- 包含 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`；当前三个自编生产原生项目、三个原生测试项目和 C++/WinRT 最小验证工程均显式使用 `/MT`/`/MTd` 静态运行库，不需要额外安装 VC++ Runtime。
+- 包含 `MicaTune.Config.Native.dll` 与 `MicaTune.Storage.Native.dll`；当前四个自编生产 C++ 项目、四个原生测试项目和 C++/WinRT 最小验证工程均显式使用 `/MT`/`/MTd` 静态运行库，不需要额外安装 VC++ Runtime。`MicaTune.Engine.Core` 是静态库，当前不增加 App 运行时分发文件。
 - 可能包含传递依赖 `WebView2Loader.dll`，但应用不使用 WebView。
 - 不包含音乐文件。
 - 不包含运行时生成的 `MicaTuneData`、`cache` 或 `userdata`；封面缓存位于应用数据目录，不会打入发布目录。
@@ -2294,6 +2320,8 @@ Copy-Item '.\packaging\MicaTune.iss' '.\artifacts\InstallerProject\MicaTune.iss'
 
 重点文件：
 
+- `src/MicaTune.Engine.Core/`：C++20 多线程安全播放 actor、命令/事件/快照、执行器和后端契约。
+- `tests/MicaTune.Engine.Core.Tests/`：C++20 行为基线、确定性执行器、假后端、并发和事件合并测试。
 - `src/MicaTune.Engine/PlaybackEngine.cs`：队列、随机/循环、切歌、加载竞态和播放状态机。
 - `src/MicaTune.Engine/IPlaybackBackend.cs`：平台无关后端契约与状态枚举。
 - `tests/MicaTune.Engine.Tests/`：假后端、确定性随机源与不依赖 WinUI 的播放行为测试。
@@ -2305,7 +2333,7 @@ Copy-Item '.\packaging\MicaTune.iss' '.\artifacts\InstallerProject\MicaTune.iss'
 - `Views/NowPlayingPage.xaml(.cs)`：当前曲目和封面的正在播放展示。
 - `MainWindow.xaml.cs`：接收 `PlayerBar` 事件并调用 `PlayerViewModel`。
 
-不要同时维护两套播放状态源。当前唯一播放业务状态源是 `PlaybackEngine`；`PlaybackCoordinator` 负责播放服务与持久化协调，`PlayerViewModel` 负责 UI 投影。修改播放逻辑前先补充或调整假后端测试，确保行为变化可验证。
+不要同时运行两套播放状态源。当前 App 运行时唯一权威实现是 C# `PlaybackEngine`；C++20 核心是尚未接入的迁移候选，并已承担后续行为基线与两项修正。新的播放行为先更新 C++ 核心测试；完成 Windows 后端和桥接切换后立即删除对应 C# 实现。
 
 ### 17.3 增加支持格式
 
@@ -2379,7 +2407,7 @@ Copy-Item '.\packaging\MicaTune.iss' '.\artifacts\InstallerProject\MicaTune.iss'
 
 ### 17.6 UI Automation 冒烟测试
 
-项目已有五套命令行自动化测试（三套 C++20 原生测试、`MicaTune.App.Config.Tests` 和 `MicaTune.Engine.Tests`），真实窗口和控件层仍通过 UI Automation 验证；WinUI 控件暴露了 AutomationId。
+项目已有六套命令行自动化测试（四套 C++20 原生测试、`MicaTune.App.Config.Tests` 和 `MicaTune.Engine.Tests`），真实窗口和控件层仍通过 UI Automation 验证；WinUI 控件暴露了 AutomationId。
 
 典型定位方式：
 
@@ -2461,13 +2489,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 ## 18. 测试与验证记录
 
-当前没有 xUnit/NUnit/Playwright 等测试框架工程；已有三套 C++20 原生测试、`MicaTune.App.Config.Tests` 托管配置测试和 `MicaTune.Engine.Tests` 纯托管播放引擎测试可执行程序。以下为实际执行过的构建、原生/托管契约测试、播放引擎假后端测试、窗口和 UI Automation 冒烟验证。
+当前没有 xUnit/NUnit/Playwright 等测试框架工程；已有四套 C++20 原生测试、`MicaTune.App.Config.Tests` 托管配置测试和 `MicaTune.Engine.Tests` 纯托管播放引擎测试可执行程序。以下为实际执行过的构建、原生/托管契约测试、播放引擎假后端测试、窗口和 UI Automation 冒烟验证。
 
 ### 18.1 构建
 
 - Debug x64：多次无警告通过。
 - Release x64：最终版本无警告通过。
 - 当前 `0.1.0` 的 Debug x64 与 Release x64 构建均无警告通过。
+- 加入 `MicaTune.Engine.Core` 与 `MicaTune.Engine.Core.Tests` 后，Debug/Release 完整解决方案再次无警告构建通过。
 - 加入独立水印控件与 GitHub 外链入口后，Debug/Release x64 再次通过。
 - 稳定版验证：当前 `0.1.0` 在 Debug/Release 的 MSBuild 项中均移除 `Controls/WatermarkOverlay.xaml(.cs)`，且不定义 `WATERMARK_ENABLED`。
 - 预发布版本验证：`/p:Version=0.3.0-beta.3` 与 `/p:Version=1.2.0-rc.2` 均自动启用 `EnableWatermark`；`/p:EnableWatermark=true|false` 可覆盖版本判断。
@@ -2952,6 +2981,14 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `MicaTune.App.Config.Tests` 新增 11 项检查，覆盖盘符根、UNC 共享根、共享前缀目录、不同盘符、根目录自身和双点文件名，当前共 147 项。
 - Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 147 / 262）。
 
+### 18.48 C++20 播放引擎核心第一阶段
+
+- 新建纯 C++20 静态库 `MicaTune.Engine.Core`，实现 `PlaybackEngine` Pimpl 门面、线程安全邮箱、不可变 `PlaybackSnapshot`、命令/事件类型、`IPlaybackBackend`、`SerialPlaybackExecutor` 及可注入随机源。
+- 状态机只在注入执行器上串行写入；UI、缓存和后台线程可并发投递命令，后端可从任意线程投递事件。相邻进度/时长事件在未消费邮箱尾部合并，关停排空队列并 join 线程。
+- 新建 `MicaTune.Engine.Core.Tests`，使用确定性手动执行器、假后端和 `SequenceRandom`，通过 270 项检查；覆盖队列、切歌竞态、失败重试、播放/循环/随机/定位、系统媒体命令、两类修正行为、并发生产者、跨线程后端事件和邮箱合并。
+- 单曲随机 + `RepeatMode.Off` 在 C++ 核心中统一把手动下一首和自然播完视为队尾；新曲目成为当前选择时会在等待媒体打开前发出 `StateSaveRequested`。原 C# 引擎未修改。
+- Debug/Release 完整解决方案无警告构建通过；六套自动化测试在两种配置下全部通过（151 / 65 / 39 / 147 / 262 / 270）；Release 测试 EXE 仅依赖 Windows 系统同步 API 与 `KERNEL32.dll`，不依赖动态 VC++/UCRT 运行库。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -3010,9 +3047,9 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 ### 19.5 代码结构边界
 
 - 所有页面、正在播放页、底部播放栏和水印已拆为独立控件；`MainWindow.xaml.cs` 仍集中承担选择器、拖放、响应式布局、主题/透明/强调色应用、页面导航和转场等窗口级编排。
-- 播放队列与状态机已位于纯 C# `MicaTune.Engine`；Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入。`PlayerViewModel` 已拆分为库集合、封面调度、外观状态和播放/持久化协调四个组件，当前门面仍负责 UI 投影与跨组件编排。
+- 当前运行链路仍由纯 C# `MicaTune.Engine` 承担播放队列与状态机，Windows `MediaPlayer` 仅通过 `IPlaybackBackend` 适配器接入；纯 C++20 `MicaTune.Engine.Core` 已完成多线程安全核心与假后端测试，但尚未接入 App。
 - ViewModel 不使用 `INotifyPropertyChanged`，UI 通过集中事件手动同步。
-- 当前有五套自动化测试：三套 C++20 原生测试、一套 `MicaTune.App.Config.Tests` 托管配置测试和一套 `MicaTune.Engine.Tests` 播放引擎假后端测试；UI、真实媒体播放链路和真实窗口交互仍主要依赖手动验证与 UI Automation。
+- 当前有六套自动化测试：四套 C++20 原生测试、一套 `MicaTune.App.Config.Tests` 托管配置测试和一套 `MicaTune.Engine.Tests` 播放引擎假后端测试；UI、真实媒体播放链路和真实窗口交互仍主要依赖手动验证与 UI Automation。
 - 初始焦点曾出现落在 NavigationView 折叠按钮并显示焦点框的问题；当前保留 `InitialFocusSink` 及延迟聚焦逻辑，但该方案依赖 WinUI 内部焦点时序，换控件版本后应重新验证。
 - `LibraryChanged` 和 `StateChanged` 可能在同一操作中触发多次 UI 更新；当前曲库规模下可接受。
 - 当前 .NET 11 + Windows App SDK 2.7.2 的 unpackaged `Publish` 会遗漏项目生成的 `*.xbf` 与 `MicaTune.pri`；必须保留 `CopyWinUIResourcesToPublish` 目标按相对目录补齐，并在发布后重新验证页面/资源 XBF 与启动。
@@ -3290,6 +3327,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - `PlaybackEngine` 不引用 WinUI、WinRT、App 服务、持久化或窗口类型。
 - `PlayerViewModel` 已拆分为库集合、封面调度、外观状态和播放/持久化协调组件，并保留薄门面向 UI 投影状态与事件。
 - 0.x 长期路线仍计划将 `MicaTune.Engine` 以 C++20 重写，但该计划不规定 alpha.14 后的下一步；当前纯 C# 实现是 `0.1.0` 阶段的可运行实现和边界验证载体，不是最终跨语言实现。
+- 正式版后的第一阶段已新增纯 C++20 `MicaTune.Engine.Core`：以线程安全邮箱、不可变快照、注入执行器和抽象后端实现播放状态机，并通过 270 项假后端/多线程测试；在 Windows 后端与桥接完成前尚未替换 C# 运行链路。
 - 0.x 高优先级路线要求最终完成全 C++20 收口，WinUI 3 最终也迁移到 C++/WinRT；具体收口版本由工程进度和验收条件决定，不预先绑定 `0.15.0` 等固定版本号。
 - 在真正切换实现前，应先建立平台无关行为测试和清晰职责边界；不承诺把当前 C# 内部类型或调用形状原样保留为最终 ABI。
 
@@ -3320,7 +3358,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 
 优先级与冻结边界：
 
-- C++20 原生核心、C ABI、事务 Storage、C# 映射/事务层、三个服务、App 原生 DLL 输出和当前五套自动化测试均已落地。
+- C++20 原生核心、C ABI、事务 Storage、C# 映射/事务层、三个服务、App 原生 DLL 输出、C++20 播放引擎核心和当前六套自动化测试均已落地。
 - `0.1.0-alpha.*` 阶段不保证跨版本兼容性；历史 alpha 的 schema、命令语义、默认值和迁移约定可以被直接推翻。`0.1.0-beta.1` 起功能与数据契约进入稳定化，不再主动进行不兼容调整。当前没有旧 JSON 或 `library.cfg v1` 迁移层。
 - `0.1.0` 正式版发布时，正式构建确立的 CFG 语法、schema 版本、数据职责、事务语义、领域模型边界和身份规则成为后续版本的兼容基线；此后不兼容变化必须提供版本提升与迁移。
 - Parser/Serializer 的纯内存无副作用边界、Storage 事务语义、禁止系统命令执行、数据文件职责和路径层级继续作为当前实现约束。
@@ -3339,7 +3377,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
   - `MicaTune.Config.Core`：纯 C++20 的 Lexer、Parser、Serializer、源码位置、Token/Command 与诊断类型；不依赖文件系统、Win32、WinRT 或 App 服务。
   - `MicaTune.Config.Native`：极薄的 C ABI DLL，链接 `MicaTune.Config.Core`，向 C# 提供解析结果访问、诊断、文档构造与序列化接口。
   - `MicaTune.Storage.Native`：Windows 平台文件读写与事务模块，只负责完整字节快照读取、临时文件、刷盘和原子替换；不理解 Command 或业务语义。
-- `MicaTune.Config.Native` 与 `MicaTune.Storage.Native` 通过稳定 C ABI 向 C# 暴露能力；未来主要后端迁移到 C++20 后，原生播放后端可直接复用 `MicaTune.Config.Core` 与 `MicaTune.Storage.Native`，WinUI 3/C# 前端保持不变。
+- `MicaTune.Config.Native` 与 `MicaTune.Storage.Native` 通过稳定 C ABI 向当前 C# `0.1.0` 应用暴露能力；`0.2.0` 的 C++ AppCore 直接使用 `MicaTune.Config.Core`，Windows 平台适配器可复用 `MicaTune.Storage.Native` 的事务实现，最终前端迁移到 C++/WinRT。
 - 原生基础已按以下顺序落地：
   1. 定义共享的 `SourceSpan`、`SourceLocation`、`Diagnostic`、`Token`、`Command` 和结果类型。
   2. 实现 Lexer：识别命令名、裸参数、双引号参数、注释、换行和语法错误。
@@ -3668,6 +3706,24 @@ C# 映射层负责语义层问题：
 - `SymbolIcon` 只有静态 `Volume`/`Mute`，不能满足四档音量反馈；所选四个码位在 Windows 10 与 Windows 11 的 Segoe 图标字体中均存在。
 - 多次自绘矢量和动画尝试未达到预期视觉效果，并在人工验收中仍不稳定；直接使用 Windows 内置矢量字形更稳定，也避免设备相关字形或动画状态问题。
 - 直接切换不引入额外动效、颜色、缩放或布局状态，符合当前按钮无按压视觉反馈的约束。
+
+### D-027：`0.2.0` 按 AppCore、前端、媒体后端、干净退出的顺序完成原生化
+
+结论：
+
+- `0.2.0` 的退出目标是交付纯 C++ 产品链路，不包含 C# 产品实现，不粘贴、不加载、不依赖 .NET Runtime。
+- 实施顺序为：C++20 AppCore → C++/WinRT 前端 → Windows `MediaPlayer`/SMTC 媒体后端 → 一次性切换并删除 C#/.NET；FFmpeg 留到后续版本实现第二个媒体后端。
+- `v0.2.0-alpha.1` 只做第一个 AppCore 基础纵切片：通用 Runtime、类型边界、三套 CFG 的领域映射与事务结果、对应测试和黄金兼容样例。
+- 过渡期不在 C# 前端与新 C++ AppCore 之间建立临时业务桥接；现有 C# `0.1.0` 应用继续作为可运行基线，新架构通过假播放后端和前端测试独立验证。
+- 媒体后端最后实现，但在 AppCore 早期用最小 C++/WinRT 契约探针验证接口可表达真实媒体语义；探针不接入应用。
+- 版本号在首批 `0.2.0-alpha.1` 切片完成并准备产物时再同步；开发期间 `MicaTune.App` 和现有运行代码仍报告 `0.1.0`。
+
+原因：
+
+- AppCore 先沉淀曲库、配置、偏好、状态、缓存、错误和线程边界，后续功能与 FFmpeg 接入都能建立在稳定模型上，减少对媒体实现的反向依赖。
+- 前端先用假后端完成，可在不引入媒体线程复杂度的前提下验证页面、导航、主题和 UI Automation。
+- 一次性干净切换避免临时 C ABI、反向托管回调和双状态源，符合“每个领域只有一套权威实现”的约束。
+- 先完成无 .NET 的原生产品链路再引入 FFmpeg，可以把“移除运行时”和“替换解码/播放后端”两类风险分开验收。
 
 ---
 
@@ -4061,13 +4117,46 @@ volume_wheel_step_percent 5
 
 当前阶段为 `0.1.0` 正式版。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；RC.1 在 Beta.5 基础上并入应用图标、安装器许可确认等分发收尾改动，RC.2 再并入覆盖安装注册表条件写入优化，`0.1.0` 正式版沿用 RC.2 行为并建立后续版本的兼容基线。文件关联、命令行文件打开、单实例激活和安装器系统集成作为分发所需的受控能力补充，不改变 CFG schema、默认值、播放规则或音乐库数据职责。本正式版不包含 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移，后续迁移需另行排期。
 
+### `0.2.0` 迁移目标与版本边界
+
+`0.2.0` 的总体目标是交付不再包含 C# 产品实现、不再分发或依赖 .NET Runtime 的完整 C++ 原生 MicaTune。它包含四个顺序阶段：
+
+1. C++20 AppCore：曲库、配置映射、偏好、播放状态、封面缓存、错误语义、执行器和 C++ 播放核心编排。
+2. C++/WinRT 前端：XAML 页面、控件、导航、主题、响应式布局、拖拽与前端交互；使用假播放后端完成自动化和 UI 验证。
+3. Windows 媒体后端：C++/WinRT `MediaPlayer`/SMTC 适配器，实现 `MicaTune.Engine.Core` 的 `IPlaybackBackend`，完成真实应用集成。
+4. 干净切换与退出 C#：验证功能等价后一次性切换运行链路，删除全部 C# 产品源码、项目、测试、.NET Runtime 分发文件和许可条目，并在未安装 .NET 的干净环境完成验收。
+
+FFmpeg 不属于迁移本身；它是在上述退出条件满足、媒体后端契约稳定后，于后续 `1.0.0-alpha.1` 阶段新增的第二个 `IPlaybackBackend` 实现。
+
+为避免在 AppCore 和前端之后才发现后端契约缺口，媒体后端正式实现虽排在第三阶段，仍需在 AppCore 早期执行最小契约验证：用 C++/WinRT 探针确认 `MediaPlayer` 的线程亲和性、异步打开、位置/时长、结束、失败和 SMTC 能由现有后端接口表达；探针不接入应用，也不形成第二套业务实现。
+
+过渡期不把 C++ AppCore 临时桥接回现有 C# 前端。C# `0.1.0` 应用继续承担可运行基线，C++ AppCore、前端和媒体后端分别开发并通过假实现验证，完成第三阶段后一次性切换。这样可以避免新增临时 C ABI、反向托管回调或双业务状态源。
+
+当前目标版本为 `0.2.0-alpha.1`，范围只包括第一个可独立验收的 AppCore 基础纵切片：
+
+- 抽出通用 `MicaTune.Runtime`：串行执行器、有界任务池基础、取消与任务生命周期、`Error`/`Result<T>`。
+- 调整 `MicaTune.Engine.Core` 的领域边界：`TrackId`/`RootId` 使用数字强类型，文件路径使用路径类型，避免 AppCore 与引擎之间重复格式化。
+- 新建纯 C++20 静态库 `MicaTune.AppCore` 与 `MicaTune.AppCore.Tests`。
+- 实现三套 CFG 的领域模型、映射器和事务门面：
+  - `autoexec.cfg v1`
+  - `playback-states.cfg v1`
+  - `library.cfg v2`
+- 直接复用 `MicaTune.Config.Core` 的 `Parse`/`Serialize`，通过 `IConfigStore` 注入文件事务；第一阶段测试使用内存/临时存储，Windows 适配器再包装现有 `MicaTune.Storage.Native`。
+- 保存失败从接口设计起返回结构化 `SaveResult`，采用保留内存状态策略，不返回 UI 文案，不把持久化错误简化为 `void`。
+- 验证默认值、旧 JSON 保持原样且忽略、损坏/不支持版本不覆盖、`ulong` 边界、重复 ID、孤立 Track、连续 position、未知命令忽略和规范往返。
+- 不在 `0.2.0-alpha.1` 迁移真实文件扫描、前端、真实媒体后端或启动桥接。
+
+`0.2.0` 后续 alpha 切片预计依次覆盖：曲库生命周期与扫描；偏好/播放协调与结构化保存失败；封面缓存、有界线程池和 AppCore 门面；C++/WinRT 前端；媒体后端与完整集成；最后执行 C#/.NET 退出清理。具体 alpha 编号在每轮收尾时确认。
+
+版本策略：当前运行代码和项目版本仍为 `0.1.0`，`0.2.0-alpha.1` 是正在实施的目标版本；只有完成首批切片、准备构建首个 0.2 alpha 产物时，才同步 App/Engine/About/README/HANDBOOK/安装器版本并创建标签。预发布版本构建会自动恢复 `testing` 水印。
+
 ### 后续稳定性路线：迁移优先的缺陷收口
 
 以下问题不在 `v0.1.0` 中修改；后续按所属迁移边界收口，避免为即将删除的 C# 实现重复建设抽象：
 
 - 盘符根目录与 UNC 共享根目录作为 Library Root 时曾在拼接目录前缀时产生重复分隔符。当前由共享 `PathContainment.TryGetRelativePath` 使用规范化路径与 `Path.GetRelativePath` 判断包含关系，拒绝跨盘符、根外路径和首个路径段为 `..` 的遍历，同时允许 `..Song.mp3` 这类合法文件名；`MicaTune.App.Config.Tests` 覆盖盘符根、UNC 共享根、共享前缀、跨盘符、根目录自身和双点文件名。
-- 单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题留给 C++20 播放引擎首个迁移里程碑：`Shuffle + RepeatMode.Off` 下手动下一首与自然播完都必须视为到达队列末尾，不重新加载源文件；`RepeatMode.All/One` 的单曲行为保持不变。该行为必须与现有播放引擎测试一起迁入 C++20 测试基线。
-- 删除当前曲目并选择替代曲目后的即时状态保存同样进入 C++20 播放引擎验收：新曲目一旦成为当前选择，就应在等待媒体打开前发出状态保存请求，使持久化 Track ID 立即变为替代曲目且位置归零；快速连续选择以最后一次为准。C# `PlaybackEngine` 不单独修补该行为，避免双实现。
+- 单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题已在 C++20 `MicaTune.Engine.Core` 中修复并测试：`Shuffle + RepeatMode.Off` 下手动下一首与自然播完都视为到达队列末尾；`RepeatMode.All/One` 的单曲行为保持不变。
+- 删除当前曲目并选择替代曲目后的即时状态保存已在 C++20 播放核心中落实：新曲目一旦成为当前选择，就在等待媒体打开前发出 `StateSaveRequested`；C# `PlaybackEngine` 不重复修补该行为。
 - CFG 保存失败的完整用户反馈进入 C++20 AppCore 与 C++/WinRT UI 迁移验收。采用“保留当前内存状态并提示”的策略，不回滚本次操作：AppCore 返回结构化保存结果，UI 以错误 InfoBar 说明“本次更改仅在当前会话有效”；连续失败按音乐库、设置、播放状态范围去重，成功保存后重置，失败不得被随后显示的普通成功提示覆盖。C# 端不为此新增一套持久化结果和通知框架。
 
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
@@ -4078,28 +4167,28 @@ volume_wheel_step_percent 5
 - 移除全部 C# 代码、`.csproj`、.NET Runtime 分发和临时跨语言桥接。
 - 前端为 WinUI 3 / C++/WinRT，只负责 XAML、视觉树、动画、导航、输入、对话框、可访问性与呈现状态。
 - 后端为 C++20，独占音乐库、搜索、扫描、配置、偏好、播放缓存、播放队列、错误语义、封面调度与持久化。
-- `MicaTune.Engine` 保持平台独立和可测试；在 `1.0.0-alpha.1` 开始更换 FFmpeg 之前，完成从当前 C# 引擎到 C++20 引擎及其媒体后端契约的切换。
+- `MicaTune.Engine.Core` 保持平台独立和可测试；在 `1.0.0-alpha.1` 开始更换 FFmpeg 之前，完成从当前 C# 引擎到 C++20 引擎及其媒体后端契约的切换。
 - 外部行为、数据格式和扩展边界在 `0.1.0` 正式版后保持兼容；内部 C# API 不属于需要保留的兼容接口。
 - 无法消除的平台约束只允许存在于 WinUI/C++/WinRT、Windows App SDK、Win32/WinRT 和 FFmpeg 等适配层，不进入领域模型和播放状态机；不把“零技术债”理解为不存在的平台约束。
 
 执行规则：
 
 - 每个领域在任何时刻只有一个权威实现；某模块迁入 C++ 并验证后，立即删除对应 C# 实现，不长期维护双逻辑。
-- 先固化行为测试，再替换实现；当前 C# `PlaybackEngine` 的队列、循环、随机、加载竞态、结束与失败行为已由 `MicaTune.Engine.Tests` 形成可移植测试基线。
-- 后端先迁、UI 最后迁；过渡期 C# WinUI 只调用一套 C++ 后端桥接，最终 C++/WinRT 前端直接使用 C++ AppCore 并删除过渡桥接。
+- 先固化行为测试，再替换实现；C++20 `MicaTune.Engine.Core.Tests` 已建立 270 项平台无关行为、多线程与邮箱测试基线，完成运行链路切换前继续与 C# 行为交叉核对。
+- 迁移顺序固定为 AppCore 先迁、C++/WinRT 前端其次、Windows 媒体后端随后、最后干净切换并移除 C#/.NET；不使用 C#↔C++ 临时业务桥接，也不在过渡期运行两套产品状态源。
 - 过渡期间不继续在 C# 中扩张新的业务能力；新增基础能力优先进入 C++ 引擎、AppCore 或原生持久化层。
 - 所有新增或迁移的 C++ 项目统一使用 `/MT`/`/MTd`；实现优先 C++20 标准库，外部库必须遵循 D-023 的引入与运行库约束。
-- 全部 C# 收口版本不预先绑定具体版本号。`0.3.0` 或 `0.15.0` 都只是可能的里程碑示例；只有满足验收条件时才确定版本号。
+- `0.2.0` 是约定的 C#/.NET 退出目标版本；其 `alpha.1` 从 AppCore 基础与 CFG 兼容纵切片开始，只有满足阶段验收条件时才进入下一 alpha。
 
 最终收口所需能力与参考顺序：
 
 以下条目只描述完成全 C++ 收口通常需要覆盖的能力，不构成下一版本或下一项工作的既定承诺；实际优先级与实施顺序由每个里程碑单独确认。
 
-1. 已完成：`0.1.0` 地基、CFG 兼容策略、播放行为测试基线、C++/WinRT WinUI 3 最小构建/绑定/自包含发布验证，以及 `PlayerViewModel` 职责拆分。
-2. 在 C++20 中实现播放状态机与假媒体后端测试，再接入 C++/WinRT Windows `MediaPlayer`/SMTC 后端，替换并删除 C# 引擎与播放服务。
-3. 把曲库、配置映射、偏好、播放状态、搜索、封面调度和错误语义迁入 C++ AppCore，并迁移全部相关测试。
-4. 逐页把 WinUI 页面和控件迁移到 C++/WinRT；页面完全迁出后立即删除对应 C# 页面、ViewModel 和服务。
-5. 满足下列退出条件后选择一个版本完成干净收口；不把收口版本作为新增功能版本。
+1. 已完成：`0.1.0` 地基、CFG 兼容策略、播放行为测试基线、C++/WinRT WinUI 3 最小构建/绑定/自包含发布验证、`PlayerViewModel` 职责拆分，以及 C++20 播放核心、多线程安全邮箱和假后端测试。
+2. `0.2.0-alpha.1` 起步：先完成 `MicaTune.Runtime`、三套 CFG 兼容纵切片、AppCore 基础类型和测试，再逐片迁移曲库、播放协调、封面缓存与 AppCore 门面。
+3. 用假播放后端完成 C++/WinRT 前端页面、控件、导航、主题和 UI Automation；前端不直接读取 CFG、不扫描文件、不维护播放队列。
+4. 最后实现 C++/WinRT `MediaPlayer`/SMTC 媒体后端并接入完整应用；在此之前保留 C# 0.1 应用作为可运行基线，不为新前端引入临时桥接。
+5. 媒体后端和完整集成通过后一次性切换到唯一 C++ 运行链路，删除全部 C#/.NET 内容并完成 `0.2.0` 退出验收。
 6. 全 C++ 收口完成后，在 `1.0.0-alpha.1` 通过已经稳定的媒体后端接口接入 FFmpeg，不改变上层队列、曲库、配置和 UI 语义。
 
 全 C++ 收口版本必须同时满足：
@@ -4123,9 +4212,9 @@ volume_wheel_step_percent 5
 以下任务用于说明最终迁移仍需考虑哪些能力，不代表它们在 `0.1.0-beta.1` 之后立即实施；这些迁移工作在 `0.1.0` 正式版稳定后另行排期：
 
 - C++/WinRT WinUI 3 最小验证工程已完成：确认 `/MT`、XAML/XBF/PRI、`x:Bind`、异步事件、自包含复制启动和 UI Automation 均可行；后续正式前端迁移沿用该工程配置与 `DispatcherQueue` 回 UI 线程约束。
-- 当前 C# `PlaybackEngine` 已由 `MicaTune.Engine.Tests` 的假 `IPlaybackBackend` 基线覆盖；后续把这些用例移植到 C++20 引擎测试，确保重写行为等价后再删除 C# 实现。
+- 播放核心预研阶段已完成：C++20 `MicaTune.Engine.Core` 具备线程安全命令邮箱、不可变快照、专用/手动执行器、抽象后端和 270 项假后端/多线程测试；`0.2.0` 按 AppCore、C++/WinRT 前端、媒体后端、干净退出的顺序推进，不建立临时 C#↔C++ 业务桥接。
 - `PlayerViewModel` 已拆分为 `LibraryTrackCollection`、`CoverScheduler`、`AppearanceState` 和 `PlaybackCoordinator`，为迁入 C++ AppCore 划出明确边界。
-- 保持 `MicaTune.Engine` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到引擎契约；C++20 重写时再确定最终 C ABI 与后端实现。
+- 保持 `MicaTune.Engine.Core` 的平台无关边界，避免把 WinUI、WinRT、`MediaPlayer` 或 App 服务类型泄漏到核心契约；最终 C++/WinRT UI 与 AppCore 直接链接静态核心，媒体后端作为末端适配器接入。
 - 保持原生配置、存储模块的纯内存/事务边界，并为 C# 映射器和服务的 C++ 迁移建立等价测试。
 - 在 C++ AppCore 中由单一 Track 生命周期入口统一处理曲库、播放状态、播放队列与封面缓存清理，避免依赖 WinUI 协调层维持 ID 复用安全。
 - 将批量 ID 分配、稳定排序、写前领域校验和连续 `position` 不变量迁入原生测试基线，避免仅由调用顺序保证正确性。
@@ -4293,6 +4382,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改右下角 InfoBar 样式 | `src/MicaTune.App/MainWindow.xaml` |
 | 改水印叠加层 | `src/MicaTune.App/Controls/WatermarkOverlay.xaml(.cs)` |
 | 改队列/播放状态机 | `src/MicaTune.Engine/PlaybackEngine.cs` + `tests/MicaTune.Engine.Tests/` |
+| 改 C++ 播放引擎迁移核心 | `src/MicaTune.Engine.Core/` + `tests/MicaTune.Engine.Core.Tests/` |
 | 改播放后端契约 | `src/MicaTune.Engine/IPlaybackBackend.cs` |
 | 改 Windows MediaPlayer 封装 | `src/MicaTune.App/Services/PlaybackService.cs` |
 | 改文件扫描/去重 | `src/MicaTune.App/Services/LibraryService.cs` |
@@ -4302,7 +4392,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 | 改音量滚轮步长/接口 | `AppPreferences.cs` + `PreferencesService.cs` + `ViewModels/PlaybackCoordinator.cs` + `ViewModels/PlayerViewModel.cs` + `Controls/PlayerBar.xaml.cs` |
 | 改列表项 | `TrackItem.cs` |
 | 改数据目录策略 | `AppPaths.cs` |
-| 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj` |
+| 改构建选项 | `MicaTune.sln`、`MicaTune.App.csproj`、`MicaTune.Engine.csproj`、`MicaTune.Engine.Core.vcxproj` |
 | 验证 C++/WinRT WinUI 3 最小构建、XAML、绑定、异步事件、自包含发布与 UI Automation | `tests/MicaTune.WinUI.Validation/` |
 | 制作自包含便携 ZIP | `scripts/Package-Portable.ps1` |
 | 制作或更新 Inno Setup 安装器 | `packaging/MicaTune.iss` + `res/MicaTune.ico` + `THIRD-PARTY-NOTICES/Microsoft.WindowsAppSDK-2.7.2-license.txt` |
@@ -4327,6 +4417,7 @@ THIRD-PARTY-NOTICES/*.txt（不含 SHA256SUMS.txt）
 - [ ] 搜索、清空、移除正常。
 - [ ] 重启恢复当前曲目、位置、音量、模式和主题。
 - [ ] `MicaTune.Engine.Tests` 在 Debug/Release 通过；修改播放行为时同步补充假后端用例。
+- [ ] `MicaTune.Engine.Core.Tests` 在 Debug/Release 通过；修改 C++ 播放核心时同步校验并发投递、事件合并、关停和假后端行为。
 - [ ] `MicaTune.WinUI.Validation` 在 Debug/Release 下以 `/MTd`/`/MT` 构建并完成真实窗口 UI Automation：`Binding ready` → 按钮异步更新为 `Async event completed`。
 - [ ] 所有自编 C++ 项目在 Debug/Release 中分别使用 `/MTd`/`/MT`；新增第三方库已按 D-023 审核运行库和许可证。
 - [ ] `userdata/config/autoexec.cfg` 包含 `volume_wheel_step_percent`（默认 `2`，`0` 禁用）；修改后按该值生效，越界值归一化为 `0`～`100`。
