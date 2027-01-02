@@ -15,6 +15,7 @@ namespace micatune::appcore {
 template <typename T>
 struct ConfigLoadResult {
     T value;
+    bool store_entry_missing = false;
     bool loaded_from_store = false;
     bool used_default = true;
     bool default_written = false;

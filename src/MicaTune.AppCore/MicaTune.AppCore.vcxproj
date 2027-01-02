@@ -87,6 +87,8 @@
   <ItemGroup>
     <ClCompile Include="config_facade.cpp" />
     <ClCompile Include="library_mapper.cpp" />
+    <ClCompile Include="library_service.cpp" />
+    <ClCompile Include="path_containment.cpp" />
     <ClCompile Include="playback_state_mapper.cpp" />
     <ClCompile Include="preferences_mapper.cpp" />
   </ItemGroup>

@@ -61,6 +61,7 @@ ConfigLoadResult<T> LoadValue(
     }
 
     if (!read.Value().has_value()) {
+        result.store_entry_missing = true;
         const auto save = SaveValue(
             store,
             scope,

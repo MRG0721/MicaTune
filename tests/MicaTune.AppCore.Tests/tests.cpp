@@ -124,6 +124,7 @@ void TestDefaultsAndLegacyJsonIgnored() {
     AppCore::ConfigFacade facade(store);
 
     const auto preferences = facade.LoadPreferences();
+    CHECK(preferences.store_entry_missing);
     CHECK(preferences.loaded_from_store == false);
     CHECK(preferences.used_default);
     CHECK(preferences.default_written);
@@ -133,6 +134,7 @@ void TestDefaultsAndLegacyJsonIgnored() {
             == kDefaultAutoExecText);
 
     const auto playback = facade.LoadPlaybackState();
+    CHECK(playback.store_entry_missing);
     CHECK(playback.loaded_from_store == false);
     CHECK(playback.used_default);
     CHECK(playback.default_written);
@@ -142,6 +144,7 @@ void TestDefaultsAndLegacyJsonIgnored() {
             == kDefaultPlaybackText);
 
     const auto library = facade.LoadLibrary();
+    CHECK(library.store_entry_missing);
     CHECK(library.loaded_from_store == false);
     CHECK(library.used_default);
     CHECK(library.default_written);
@@ -426,6 +429,7 @@ void TestFacadeTransactions() {
             .find("accent_color #0078D4\n") != std::string::npos);
 
     const auto reloaded = facade.LoadPreferences();
+    CHECK(!reloaded.store_entry_missing);
     CHECK(reloaded.loaded_from_store);
     CHECK(!reloaded.used_default);
     CHECK(reloaded.error == std::nullopt);
@@ -574,12 +578,18 @@ void TestFacadeTransactions() {
 
 } // namespace
 
+std::pair<int, int> RunLibraryServiceTests();
+
 int main() {
     TestDefaultsAndLegacyJsonIgnored();
     TestPreferencesCompatibility();
     TestPlaybackStateCompatibility();
     TestLibraryCompatibility();
     TestFacadeTransactions();
+    const auto [library_checks, library_failures] =
+        RunLibraryServiceTests();
+    _checks += library_checks;
+    _failures += library_failures;
 
     if (_failures == 0) {
         std::cout << "PASS " << _checks << " checks\n";
