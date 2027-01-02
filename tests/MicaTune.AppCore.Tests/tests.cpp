@@ -579,6 +579,7 @@ void TestFacadeTransactions() {
 } // namespace
 
 std::pair<int, int> RunLibraryServiceTests();
+std::pair<int, int> RunPlaybackCoordinatorTests();
 
 int main() {
     TestDefaultsAndLegacyJsonIgnored();
@@ -590,6 +591,10 @@ int main() {
         RunLibraryServiceTests();
     _checks += library_checks;
     _failures += library_failures;
+    const auto [playback_checks, playback_failures] =
+        RunPlaybackCoordinatorTests();
+    _checks += playback_checks;
+    _failures += playback_failures;
 
     if (_failures == 0) {
         std::cout << "PASS " << _checks << " checks\n";

@@ -5,6 +5,7 @@
 
 #include "micatune/appcore/config_mappers.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,18 @@ namespace micatune::appcore {
 namespace {
 
 namespace runtime = micatune::runtime;
+
+constexpr std::size_t ScopeIndex(SaveScope scope) noexcept {
+    switch (scope) {
+    case SaveScope::Preferences:
+        return 0;
+    case SaveScope::PlaybackState:
+        return 1;
+    case SaveScope::Library:
+        return 2;
+    }
+    return 0;
+}
 
 template <typename T, typename Serializer, typename Parser>
 SaveResult SaveValue(
@@ -94,6 +107,30 @@ ConfigLoadResult<T> LoadValue(
 ConfigFacade::ConfigFacade(IConfigStore& store) noexcept
     : _store(store) {}
 
+SaveResult ConfigFacade::TrackSaveResult(SaveResult result) {
+    if (result.IsSuccess()) {
+        ResetFailure(result.scope);
+        return result;
+    }
+
+    result.repeated_failure = MarkFailure(result.scope);
+    return result;
+}
+
+bool ConfigFacade::MarkFailure(SaveScope scope) {
+    const auto index = ScopeIndex(scope);
+    std::lock_guard lock(_failure_mutex);
+    const bool was_active = _failure_active[index];
+    _failure_active[index] = true;
+    return was_active;
+}
+
+void ConfigFacade::ResetFailure(SaveScope scope) {
+    const auto index = ScopeIndex(scope);
+    std::lock_guard lock(_failure_mutex);
+    _failure_active[index] = false;
+}
+
 ConfigLoadResult<AppPreferences> ConfigFacade::LoadPreferences() {
     return LoadValue<AppPreferences>(
         _store,
@@ -105,13 +142,14 @@ ConfigLoadResult<AppPreferences> ConfigFacade::LoadPreferences() {
 
 SaveResult ConfigFacade::SavePreferences(
     const AppPreferences& preferences) {
-    return SaveValue(
-        _store,
-        SaveScope::Preferences,
-        kAutoExecConfigKey,
-        preferences,
-        SerializeAutoExecConfig,
-        ParseAutoExecConfig);
+    return TrackSaveResult(
+        SaveValue(
+            _store,
+            SaveScope::Preferences,
+            kAutoExecConfigKey,
+            preferences,
+            SerializeAutoExecConfig,
+            ParseAutoExecConfig));
 }
 
 ConfigLoadResult<AppPlaybackState> ConfigFacade::LoadPlaybackState() {
@@ -125,13 +163,14 @@ ConfigLoadResult<AppPlaybackState> ConfigFacade::LoadPlaybackState() {
 
 SaveResult ConfigFacade::SavePlaybackState(
     const AppPlaybackState& state) {
-    return SaveValue(
-        _store,
-        SaveScope::PlaybackState,
-        kPlaybackStateConfigKey,
-        state,
-        SerializePlaybackStateConfig,
-        ParsePlaybackStateConfig);
+    return TrackSaveResult(
+        SaveValue(
+            _store,
+            SaveScope::PlaybackState,
+            kPlaybackStateConfigKey,
+            state,
+            SerializePlaybackStateConfig,
+            ParsePlaybackStateConfig));
 }
 
 ConfigLoadResult<LibraryState> ConfigFacade::LoadLibrary() {
@@ -144,13 +183,14 @@ ConfigLoadResult<LibraryState> ConfigFacade::LoadLibrary() {
 }
 
 SaveResult ConfigFacade::SaveLibrary(const LibraryState& state) {
-    return SaveValue(
-        _store,
-        SaveScope::Library,
-        kLibraryConfigKey,
-        state,
-        SerializeLibraryConfig,
-        ParseLibraryConfig);
+    return TrackSaveResult(
+        SaveValue(
+            _store,
+            SaveScope::Library,
+            kLibraryConfigKey,
+            state,
+            SerializeLibraryConfig,
+            ParseLibraryConfig));
 }
 
 } // namespace micatune::appcore

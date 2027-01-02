@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+#include <mutex>
 #include <optional>
 #include <utility>
 
@@ -32,9 +34,18 @@ struct SaveResult {
     SaveScope scope = SaveScope::Preferences;
     bool saved = false;
     runtime::Error error;
+    bool repeated_failure = false;
 
     [[nodiscard]] bool IsSuccess() const noexcept {
         return saved && error.IsOk();
+    }
+
+    [[nodiscard]] bool IsRepeatedFailure() const noexcept {
+        return !saved && repeated_failure;
+    }
+
+    [[nodiscard]] bool ShouldNotify() const noexcept {
+        return !saved && !repeated_failure;
     }
 
     explicit operator bool() const noexcept {
@@ -42,12 +53,13 @@ struct SaveResult {
     }
 
     [[nodiscard]] static SaveResult Success(SaveScope scope) {
-        return SaveResult{scope, true, runtime::Error::Ok()};
+        return SaveResult{scope, true, runtime::Error::Ok(), false};
     }
 
     [[nodiscard]] static SaveResult Failure(
         SaveScope scope,
-        runtime::Error error) {
+        runtime::Error error,
+        bool repeated_failure = false) {
         return SaveResult{
             scope,
             false,
@@ -55,7 +67,8 @@ struct SaveResult {
                 ? std::move(error)
                 : runtime::Error::Make(
                     runtime::ErrorCode::Unknown,
-                    "A failed save requires a non-success error code.")};
+                    "A failed save requires a non-success error code."),
+            repeated_failure};
     }
 };
 
@@ -75,7 +88,13 @@ public:
     [[nodiscard]] SaveResult SaveLibrary(const LibraryState& state);
 
 private:
+    [[nodiscard]] SaveResult TrackSaveResult(SaveResult result);
+    [[nodiscard]] bool MarkFailure(SaveScope scope);
+    void ResetFailure(SaveScope scope);
+
     IConfigStore& _store;
+    std::mutex _failure_mutex;
+    std::array<bool, 3> _failure_active{};
 };
 
 } // namespace micatune::appcore
