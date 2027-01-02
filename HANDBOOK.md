@@ -270,7 +270,7 @@ AlbumTitle: 文件扩展名，例如 FLAC
 
 ## 4. 仓库结构
 
-当前包含 66 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
+当前包含 67 个 C#/XAML 应用与引擎源码文件（其中水印组件的 2 个文件仅在 `EnableWatermark=true` 时参与编译），另有 3 个 C++20 原生项目、5 套自动化测试程序（3 套原生、1 套托管配置测试、1 套纯托管播放引擎测试）和 1 个 C++/WinRT WinUI 3 最小验证工程：
 
 ```text
 MicaTune/
@@ -340,6 +340,7 @@ MicaTune/
    │  │  ├─ LibraryConfigMapper.cs
    │  │  ├─ LibraryService.cs
    │  │  ├─ LicenseRegistry.cs
+   │  │  ├─ PathContainment.cs
    │  │  ├─ Native/
    │  │  │  ├─ ConfigNativeApi.cs
    │  │  │  ├─ ConfigNativeClient.cs
@@ -428,7 +429,8 @@ MicaTune/
 | `LibraryTrackCollection.cs` | 122 | 音乐库完整集合、过滤集合、搜索查询与按 ID 查找 |
 | `PlaybackCoordinator.cs` | 322 | 持有 `PlaybackEngine`，协调播放操作、引擎事件和双文件持久化 |
 | `PlayerViewModel.cs` | 546 | 面向 UI 的薄门面，保留公开状态/操作并编排上述组件、外部文件打开与通知投影 |
-| `LibraryService.cs` | 586 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
+| `LibraryService.cs` | 588 | 文件扫描、稳定顺序、音乐库去重、路径安全、批量 `ulong` 自然数 ID 分配、`library.cfg v2` 事务读写与封面缓存清理 |
+| `PathContainment.cs` | 59 | 基于规范化绝对路径和 `Path.GetRelativePath` 的根目录包含判断，支持盘符根与 UNC 共享根并拒绝根外遍历 |
 | `LicenseRegistry.cs` | 147 | 17 个许可文档注册、资源读取和文本缓存 |
 | `PlaybackService.cs` | 227 | `IPlaybackBackend` 的 Windows `MediaPlayer`/SMTC 适配、源版本门控与 UI 线程事件派发 |
 | `PlaybackStateService.cs` | 101 | 缓存播放状态 `cache/playback-states.cfg` 写前语义校验与事务读写 |
@@ -479,7 +481,7 @@ CFG 托管持久化层规模：
 | `MicaTune.Config.Tests` | 2 文件 / 722 行 | Lexer/Parser/Serializer 与往返、诊断测试 |
 | `MicaTune.Config.Native.Tests` | 2 文件 / 469 行 | C ABI 解析、文档构造、序列化与错误处理测试 |
 | `MicaTune.Storage.Tests` | 2 文件 / 451 行 | UTF-8 路径、覆盖、空文件、失败保留与临时文件清理测试 |
-| `MicaTune.App.Config.Tests` | 2 文件 / 888 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件、文件激活解析与音量字形映射检查 |
+| `MicaTune.App.Config.Tests` | 2 文件 / 974 行 | 默认 CFG、`library.cfg v2`、稳定顺序、ID 复用、写前校验、旧 JSON 忽略、根目录包含、格式白名单、封面缓存删除、损坏文件保持、ViewModel 职责组件、文件激活解析与音量字形映射检查 |
 | `MicaTune.Engine.Tests` | 4 文件 / 1231 行 | 假 `IPlaybackBackend`、确定性随机源，以及队列/循环/随机/加载竞态/失败重试/定位/失败/结束处理测试 |
 | `MicaTune.WinUI.Validation` | 14 文件 / 456 行 | C++/WinRT WinUI 3 最小窗口、XAML、`x:Bind`、异步事件、自包含发布与 UI Automation 验证 |
 
@@ -2943,6 +2945,13 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 受跟踪的 `packaging/MicaTune.iss` 配置为 `MyAppVersion=0.1.0`、`PublishDir=publish\MicaTune-0.1.0-win-x64` 和 `VersionInfoVersion=0.1.0.8`，并由 Inno Setup 7.1.1 编译为 `MicaTune-Setup-0.1.0-win-x64.exe`（69,875,037 字节）；安装器 `ProductVersion` 为 `0.1.0`，数值文件版本为 `0.1.0.8`。
 - `v0.1.0` 标签已推送，GitHub Release 已于 2027-01-01 00:00 发布。
 
+### 18.47 Library Root 路径包含校验修复
+
+- 新增 `PathContainment.TryGetRelativePath`，先规范化根目录与候选绝对路径，再通过 `Path.GetRelativePath` 判断包含关系；拒绝跨盘符、根外路径、根目录自身以及首个路径段为 `..` 的遍历，同时不误伤 `..Song.mp3` 这类合法文件名。
+- `LibraryService.TryResolveTrackPath` 复用该判断，并在组合前拒绝绝对形式的曲目相对路径；`TryGetRelativePath` 不再手工拼接容易在根目录产生重复分隔符的前缀。
+- `MicaTune.App.Config.Tests` 新增 11 项检查，覆盖盘符根、UNC 共享根、共享前缀目录、不同盘符、根目录自身和双点文件名，当前共 147 项。
+- Debug x64 与 Release x64 完整解决方案无警告构建通过；五套自动化测试在两种配置下全部通过（151 / 65 / 39 / 147 / 262）。
+
 ---
 
 ## 19. 已知限制与技术债
@@ -2963,7 +2972,7 @@ WinUI 窗口可通过 Win32 `PrintWindow` + `PW_RENDERFULLCONTENT` 截图。
 - 不支持托盘、关闭到托盘、全局快捷键。
 - 安装器只注册 Open With 与 Capabilities，不强制覆盖 Windows 默认应用；用户需在 Windows“默认应用”设置中自行选择。
 - 单实例激活当前只处理受支持音频文件路径，不处理一次传入多个文件或其他系统激活类型。
-- 没有正式发布的安装包、代码签名和自动更新。
+- 没有代码签名和自动更新。
 - 水印当前为固定 `testing` 文本和固定参数，尚未提供配置入口或开关。
 - “主题色”的 36 个预设色是 Windows build 26300 设置页的静态快照，不会随未来 Windows 版本新增预设自动扩展；手动覆盖只作用于 MicaTune，不修改 Windows 系统强调色。
 - “透明效果”开关只控制 MicaTune 自身 Mica/纯色背景，不能绕过 Windows 系统“透明效果”关闭状态。
@@ -4052,14 +4061,14 @@ volume_wheel_step_percent 5
 
 当前阶段为 `0.1.0` 正式版。`0.1.0-beta.1` 是 Beta 起始快照，功能、数据契约和架构边界自 Beta 阶段起冻结；RC.1 在 Beta.5 基础上并入应用图标、安装器许可确认等分发收尾改动，RC.2 再并入覆盖安装注册表条件写入优化，`0.1.0` 正式版沿用 RC.2 行为并建立后续版本的兼容基线。文件关联、命令行文件打开、单实例激活和安装器系统集成作为分发所需的受控能力补充，不改变 CFG schema、默认值、播放规则或音乐库数据职责。本正式版不包含 C++ AppCore、C++ 播放引擎或 C++/WinRT UI 迁移，后续迁移需另行排期。
 
-### 后续稳定性路线：候选缺陷修复
+### 后续稳定性路线：迁移优先的缺陷收口
 
-以下问题不在 `v0.1.0` 中修改，保留到后续 `0.1.x` 迭代处理：
+以下问题不在 `v0.1.0` 中修改；后续按所属迁移边界收口，避免为即将删除的 C# 实现重复建设抽象：
 
-- 修复单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题，并补充队列边界回归测试。
-- 修复盘符根目录与 UNC 共享根目录作为 Library Root 时前缀验证失败的问题，并补充路径解析测试。
-- 在删除当前曲目并选择替代曲目后立即保存播放状态，避免异常退出时保留已删除的 Track ID。
-- 为 CFG 保存失败增加用户可见反馈；在实现前先确定失败时保留内存状态并提示，还是回滚本次操作。
+- 盘符根目录与 UNC 共享根目录作为 Library Root 时曾在拼接目录前缀时产生重复分隔符。当前由共享 `PathContainment.TryGetRelativePath` 使用规范化路径与 `Path.GetRelativePath` 判断包含关系，拒绝跨盘符、根外路径和首个路径段为 `..` 的遍历，同时允许 `..Song.mp3` 这类合法文件名；`MicaTune.App.Config.Tests` 覆盖盘符根、UNC 共享根、共享前缀、跨盘符、根目录自身和双点文件名。
+- 单曲随机播放、顺序模式下手动“下一首”重新播放当前曲目的问题留给 C++20 播放引擎首个迁移里程碑：`Shuffle + RepeatMode.Off` 下手动下一首与自然播完都必须视为到达队列末尾，不重新加载源文件；`RepeatMode.All/One` 的单曲行为保持不变。该行为必须与现有播放引擎测试一起迁入 C++20 测试基线。
+- 删除当前曲目并选择替代曲目后的即时状态保存同样进入 C++20 播放引擎验收：新曲目一旦成为当前选择，就应在等待媒体打开前发出状态保存请求，使持久化 Track ID 立即变为替代曲目且位置归零；快速连续选择以最后一次为准。C# `PlaybackEngine` 不单独修补该行为，避免双实现。
+- CFG 保存失败的完整用户反馈进入 C++20 AppCore 与 C++/WinRT UI 迁移验收。采用“保留当前内存状态并提示”的策略，不回滚本次操作：AppCore 返回结构化保存结果，UI 以错误 InfoBar 说明“本次更改仅在当前会话有效”；连续失败按音乐库、设置、播放状态范围去重，成功保存后重置，失败不得被随后显示的普通成功提示覆盖。C# 端不为此新增一套持久化结果和通知框架。
 
 ### 高优先级主路线：0.x 最终收口为 C++20 程序
 

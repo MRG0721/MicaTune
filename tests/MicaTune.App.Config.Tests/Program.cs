@@ -40,6 +40,7 @@ internal static class Program
         }
 
         TestPreferencesDefaultsAndLegacyJsonIgnored(directory.Path);
+        TestLibraryRootPathContainment();
         TestPlaybackStateDefaultsAndLegacyJsonIgnored(directory.Path);
         TestLibraryV2MappingAndRoundTrip(directory.Path);
         TestLibraryIdReusePositionsAndCoverCleanup(directory.Path);
@@ -95,6 +96,91 @@ internal static class Program
         Check(defaultCfg.Contains("version 1\n", StringComparison.Ordinal), "cfg version header");
         Check(defaultCfg.Contains("repeat_mode All\n", StringComparison.Ordinal), "cfg repeat mode");
         Check(defaultCfg.Contains("volume 0.8\n", StringComparison.Ordinal), "legacy json ignored");
+    }
+
+    private static void TestLibraryRootPathContainment()
+    {
+        var driveRoot = Path.GetPathRoot(Environment.SystemDirectory)
+            ?? Path.GetPathRoot(Path.GetTempPath())
+            ?? throw new InvalidOperationException("Unable to determine a drive root.");
+        var musicRoot = Path.Combine(driveRoot, "MicaTunePathTests", "Music");
+        var nestedFile = Path.Combine(musicRoot, "Album", "Song.mp3");
+
+        Check(
+            PathContainment.TryGetRelativePath(
+                musicRoot,
+                nestedFile,
+                out var relativePath),
+            "nested file is contained by root");
+        Check(
+            relativePath == Path.Combine("Album", "Song.mp3"),
+            "nested file produces expected relative path");
+
+        var driveRootFile = Path.Combine(driveRoot, "Music", "Song.mp3");
+        Check(
+            PathContainment.TryGetRelativePath(
+                driveRoot,
+                driveRootFile,
+                out relativePath),
+            "drive root contains child file");
+        Check(
+            relativePath == Path.Combine("Music", "Song.mp3"),
+            "drive root produces expected relative path");
+
+        var siblingRootFile = Path.Combine(
+            driveRoot,
+            "MicaTunePathTests",
+            "Music2",
+            "Song.mp3");
+        Check(
+            !PathContainment.TryGetRelativePath(
+                musicRoot,
+                siblingRootFile,
+                out _),
+            "sibling path with shared prefix is rejected");
+
+        var differentDrive = driveRoot[0] == 'Z' ? 'Y' : 'Z';
+        var otherDriveFile = $"{differentDrive}:\\Music\\Song.mp3";
+        Check(
+            !PathContainment.TryGetRelativePath(
+                driveRoot,
+                otherDriveFile,
+                out _),
+            "different drive is rejected");
+
+        const string uncShareRoot = @"\\server\share\";
+        const string uncFile = @"\\server\share\Music\Song.mp3";
+        Check(
+            PathContainment.TryGetRelativePath(
+                uncShareRoot,
+                uncFile,
+                out relativePath),
+            "UNC share root contains child file");
+        Check(
+            relativePath == Path.Combine("Music", "Song.mp3"),
+            "UNC share root produces expected relative path");
+
+        Check(
+            !PathContainment.TryGetRelativePath(
+                @"\\server\share",
+                @"\\server\share2\Song.mp3",
+                out _),
+            "UNC share with shared prefix is rejected");
+        Check(
+            !PathContainment.TryGetRelativePath(
+                musicRoot,
+                musicRoot,
+                out _),
+            "root itself is rejected");
+
+        var dotPrefixedName = Path.Combine(musicRoot, "..Song.mp3");
+        Check(
+            PathContainment.TryGetRelativePath(
+                musicRoot,
+                dotPrefixedName,
+                out relativePath)
+                && relativePath == "..Song.mp3",
+            "file name beginning with two dots is accepted");
     }
 
     private static void TestPlaybackStateDefaultsAndLegacyJsonIgnored(string root)

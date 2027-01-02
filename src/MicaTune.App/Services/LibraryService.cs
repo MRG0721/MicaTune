@@ -359,12 +359,21 @@ public sealed class LibraryService
         out string fullPath)
     {
         fullPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(relativePath)
+            || Path.IsPathRooted(relativePath))
+        {
+            return false;
+        }
+
         try
         {
-            var candidate = Path.GetFullPath(Path.Combine(root.Path, relativePath));
-            var rootPrefix = Path.TrimEndingDirectorySeparator(root.Path)
-                + Path.DirectorySeparatorChar;
-            if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            var rootPath = Path.GetFullPath(root.Path);
+            var candidate = Path.GetFullPath(
+                Path.Combine(rootPath, relativePath));
+            if (!PathContainment.TryGetRelativePath(
+                    rootPath,
+                    candidate,
+                    out _))
             {
                 return false;
             }
@@ -383,17 +392,10 @@ public sealed class LibraryService
         string fullPath,
         out string relativePath)
     {
-        relativePath = string.Empty;
-        var rootPrefix = Path.TrimEndingDirectorySeparator(rootPath)
-            + Path.DirectorySeparatorChar;
-        if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        relativePath = Path.GetRelativePath(rootPath, fullPath);
-        return !relativePath.StartsWith("..", StringComparison.Ordinal)
-            && !Path.IsPathRooted(relativePath);
+        return PathContainment.TryGetRelativePath(
+            rootPath,
+            fullPath,
+            out relativePath);
     }
 
     private static bool IsSupportedFile(string path) =>
